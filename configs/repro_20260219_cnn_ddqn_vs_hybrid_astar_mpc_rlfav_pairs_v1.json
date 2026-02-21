@@ -1,0 +1,31 @@
+{
+  "_meta": {
+    "title": "cnn-ddqn vs Hybrid A*-MPC on RL-favor fixed forest pairs",
+    "date": "2026-02-19",
+    "summary": "Evaluate existing cnn-ddqn checkpoint on curated fixed forest_a pairs (short/long) where RL policy behavior is shorter and smoother than baseline references.",
+    "notes": [
+      "No planner takeover for RL inference; keep forest_no_fallback=false to retain shielded replacement only.",
+      "Baseline remains Hybrid A*-MPC for direct comparison."
+    ]
+  },
+  "env": {
+    "os": "Ubuntu 24.04",
+    "conda_env": "ros2py310"
+  },
+  "model": {
+    "profile": "v6p3",
+    "models_dir": "runs/v6p2p1/train_20260218_193400/models"
+  },
+  "commands": {
+    "self_check": [
+      "conda run -n ros2py310 python train.py --self-check",
+      "conda run -n ros2py310 python infer.py --self-check"
+    ],
+    "short20": "conda run -n ros2py310 python infer.py --profile v6p3 --models runs/v6p2p1/train_20260218_193400/models --envs forest_a::short --rand-pairs-json configs/repro_20260219_forest_a_pairs_short20_rlfav_v1.json --runs 20 --out repro_20260219_rlfav_short20",
+    "long20": "conda run -n ros2py310 python infer.py --profile v6p3 --models runs/v6p2p1/train_20260218_193400/models --envs forest_a::long --rand-pairs-json configs/repro_20260219_forest_a_pairs_long20_rlfav_v1.json --runs 20 --out repro_20260219_rlfav_long20"
+  },
+  "pairs": {
+    "short": "configs/repro_20260219_forest_a_pairs_short20_rlfav_v1.json",
+    "long": "configs/repro_20260219_forest_a_pairs_long20_rlfav_v1.json"
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "_meta": {
+    "title": "hardcore infer kjerkdot002 minprog0005 v1",
+    "date": "2026-02-20",
+    "summary": "Single-change infer profile on iter7 anchor model: set infer.forest_min_progress_m to 0.005 (from 0.01) while keeping forest_a, goal_tolerance_m=1.0, and all other infer knobs unchanged.",
+    "commands": [
+      "ssh ubuntu-zzh 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check\"'",
+      "ssh ubuntu-zzh 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_infer_kjerkdot002_minprog0005_v1\"'"
+    ],
+    "notes": [
+      "Anchor model is fixed to runs/hardcore_smoke_v6p2p1_kjerkdot002_v1/train_20260220_154501/models.",
+      "Only changed key (vs iter7 infer): infer.forest_min_progress_m 0.01 -> 0.005.",
+      "No map change, no goal tolerance change, no fallback-to-planner takeover tuning."
+    ]
+  },
+  "infer": {
+    "envs": [
+      "forest_a::short",
+      "forest_a::mid",
+      "forest_a::long"
+    ],
+    "models": "runs/hardcore_smoke_v6p2p1_kjerkdot002_v1/train_20260220_154501/models",
+    "out": "hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_minprog0005",
+    "rl_algos": [
+      "cnn-ddqn"
+    ],
+    "baselines": [
+      "hybrid_astar_mpc"
+    ],
+    "baseline_timeout": 60.0,
+    "random_start_goal": true,
+    "rand_two_suites": false,
+    "runs": 5,
+    "progress": true,
+    "forest_no_fallback": false,
+    "forest_adm_horizon": 30,
+    "forest_topk": 10,
+    "forest_min_progress_m": 0.005,
+    "forest_min_od_m": 0.02,
+    "forest_obs_control_history_len": 0,
+    "forest_action_delta_dot_bins": 15,
+    "forest_action_accel_bins": 15,
+    "rand_min_dist_m": 14.0,
+    "rand_max_dist_m": 42.0,
+    "rand_short_min_dist_m": 6.0,
+    "rand_short_max_dist_m": 14.0,
+    "rand_long_min_dist_m": 42.0,
+    "rand_long_max_dist_m": 0.0,
+    "rand_edge_margin_m": 3.0,
+    "rand_reject_unreachable": true,
+    "rand_reject_policy": "none",
+    "rand_tries": 400,
+    "max_steps": 1200,
+    "no_terminate_on_stuck": true,
+    "goal_tolerance_m": 1.0,
+    "goal_angle_tolerance_deg": 180.0,
+    "goal_stop_speed_m_s": 0.1,
+    "goal_stop_delta_deg": 3.0,
+    "kpi_time_mode": "policy",
+    "device": "auto",
+    "cuda_device": 0,
+    "seed": 33
+  }
+}
