@@ -1,0 +1,60 @@
+{
+  "_meta": {
+    "title": "goal terminal tolerance module split v1",
+    "date": "2026-02-21",
+    "summary": "Module-level goal criterion split: keep goal region tolerance for shaping, but tighten terminal success tolerance to 0.5m via goal_terminal_tolerance_m.",
+    "commands": [
+      "ssh ubuntu-zzh 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check\"'",
+      "ssh ubuntu-zzh 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_goal_terminal_tolerance_module_v1 --models runs/v6p3_smoke_ssh_ubuntu_zzh_20260219/train_20260220_110242/models\"'"
+    ],
+    "notes": [
+      "This profile keeps goal_tolerance_m=1.0 for near-goal shaping and admissibility relax distance.",
+      "Terminal success uses goal_terminal_tolerance_m=0.5 for stricter endpoint acceptance.",
+      "No historical file is deleted; this is an additive reproducibility profile."
+    ]
+  },
+  "infer": {
+    "envs": [
+      "forest_a::short",
+      "forest_a::long"
+    ],
+    "models": "runs/v6p3_smoke_ssh_ubuntu_zzh_20260219/train_20260220_110242/models",
+    "out": "repro_20260221_goal_terminal_tolerance_module_v1",
+    "rl_algos": [
+      "cnn-ddqn"
+    ],
+    "baselines": [
+      "hybrid_astar_mpc"
+    ],
+    "baseline_timeout": 60.0,
+    "random_start_goal": true,
+    "runs": 5,
+    "progress": true,
+    "forest_no_fallback": false,
+    "forest_adm_horizon": 30,
+    "forest_topk": 10,
+    "forest_min_progress_m": 0.01,
+    "forest_min_od_m": 0.02,
+    "forest_action_delta_dot_bins": 15,
+    "forest_action_accel_bins": 15,
+    "rand_short_min_dist_m": 6.0,
+    "rand_short_max_dist_m": 14.0,
+    "rand_long_min_dist_m": 42.0,
+    "rand_long_max_dist_m": 0.0,
+    "rand_edge_margin_m": 3.0,
+    "rand_reject_unreachable": true,
+    "rand_reject_policy": "none",
+    "rand_tries": 400,
+    "max_steps": 1200,
+    "no_terminate_on_stuck": true,
+    "goal_tolerance_m": 1.0,
+    "goal_terminal_tolerance_m": 0.5,
+    "goal_angle_tolerance_deg": 180.0,
+    "goal_stop_speed_m_s": 0.1,
+    "goal_stop_delta_deg": 3.0,
+    "kpi_time_mode": "policy",
+    "device": "auto",
+    "cuda_device": 0,
+    "seed": 33
+  }
+}

@@ -260,7 +260,14 @@ conda run -n ros2py310 python infer.py --profile repro_20260219_hardcore_cnn_ddq
 - 远端迭代43（以 iter40 为锚点单变量，仅推理：`goal_stop_delta_deg: 3.0 -> 4.0`）
   - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
   - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_stop4_v1 --models runs/v6p2p1/train_20260218_193400/models"'`
+- 远端迭代44（以 iter40 为锚点单变量，仅推理：`forest_adm_horizon: 40 -> 35`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1 --models runs/v6p2p1/train_20260218_193400/models"'`
+- 远端迭代45（单模块，仅推理：终点判定拆分 `goal_tolerance_m` 与 `goal_terminal_tolerance_m`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_goal_terminal_tolerance_module_v1 --models runs/v6p3_smoke_ssh_ubuntu_zzh_20260219/train_20260220_110242/models"'`
 - 新增已同步目录：
+  - `runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720`
   - `runs/hardcore_smoke_v6p2p1_kdelta17_v1_eval_gtol1/20260220_171858`
   - `runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_gtol1/20260220_172434`
   - `runs/hardcore_smoke_v6p2p1_demolambda10_v1/train_20260220_172633`
@@ -371,6 +378,7 @@ conda run -n ros2py310 python infer.py --profile repro_20260219_hardcore_cnn_ddq
 - iter42 infer：`runs/hardcore_smoke_v6p3_pddqn_munchausen_v1_eval/20260221_132523/configs/run.json`
 - iter43 infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_stop4_v1/20260221_153548/configs/run.json`
 - iter44 infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151/configs/run.json`
+- iter45 infer：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/configs/run.json`
 - 新增 KPI（均值）补充：
   - iter6：`runs/hardcore_smoke_v6p2p1_kdelta17_v1_eval_gtol1/20260220_171858/table2_kpis_mean_raw.csv`
   - iter7：`runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_gtol1/20260220_172434/table2_kpis_mean_raw.csv`
@@ -411,6 +419,7 @@ conda run -n ros2py310 python infer.py --profile repro_20260219_hardcore_cnn_ddq
 - iter42：`runs/hardcore_smoke_v6p3_pddqn_munchausen_v1_eval/20260221_132523/table2_kpis_mean_raw.csv`
 - iter43：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_stop4_v1/20260221_153548/table2_kpis_mean_raw.csv`
 - iter44：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151/table2_kpis_mean_raw.csv`
+- iter45：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/table2_kpis_mean_raw.csv`
 - 新增门槛差值补充（`CNN-DDQN - Hybrid A*-MPC`）：
   - iter6（short/mid/long）：`ΔSR=+0.000/-0.400/+0.000`，`ΔLen=+0.2733/-0.9139/+0.9742`，`ΔTime=+2.4900/+0.2633/+1.3700`，`ΔCurv=+0.085693/+0.046367/+0.100965`
   - iter7（short/mid/long）：`ΔSR=-0.200/+0.000/+0.000`，`ΔLen=-1.2912/+1.6558/+0.8634`，`ΔTime=-0.2000/+2.0600/+1.0700`，`ΔCurv=-0.001931/+0.044993/+0.069156`
@@ -451,7 +460,8 @@ conda run -n ros2py310 python infer.py --profile repro_20260219_hardcore_cnn_ddq
 - iter42（short/mid/long，`cnn-pddqn`）：`ΔSR=-0.200/-0.200/-0.600`，`ΔLen=+0.1707/+2.6254/+6.8958`，`ΔTime=+1.4125/+3.2050/+6.7600`，`ΔCurv=+0.099053/+0.088106/+0.117315`
 - iter43（short/mid/long）：`ΔSR=+0.000/+0.000/+0.000`，`ΔLen=-2.6220/-1.1718/-1.1048`，`ΔTime=-1.3300/+0.0900/-0.1300`，`ΔCurv=+0.019594/+0.057609/+0.008361`
 - iter44（short/mid/long）：`ΔSR=+0.000/+0.000/-0.200`，`ΔLen=-2.3777/-0.8283/-0.8253`，`ΔTime=-0.7600/+0.7100/-0.1650`，`ΔCurv=+0.044134/+0.074414/+0.017628`
-- 结论：iter6/iter7/iter8/iter9/iter10/iter11/iter12/iter13/iter14/iter15/iter16/iter17/iter18/iter19/iter20/iter21/iter22/iter23/iter24/iter25/iter26/iter27/iter28/iter29/iter30/iter31/iter32/iter33/iter34/iter35/iter36/iter37/iter38/iter39/iter40/iter41/iter42/iter43/iter44 均未满足三条门槛，全部 `drop`。
+- iter45（short/long）：`ΔSR=-0.800/-0.800`，`ΔLen=-3.8650/+22.1077`，`ΔTime=-2.1700/+18.9200`，`ΔCurv=-0.068477/+0.145456`
+- 结论：iter6/iter7/iter8/iter9/iter10/iter11/iter12/iter13/iter14/iter15/iter16/iter17/iter18/iter19/iter20/iter21/iter22/iter23/iter24/iter25/iter26/iter27/iter28/iter29/iter30/iter31/iter32/iter33/iter34/iter35/iter36/iter37/iter38/iter39/iter40/iter41/iter42/iter43/iter44/iter45 均未满足三条门槛，全部 `drop`。
 
 固定 mid（14–42m）推理命令（strict vs hybrid，runs=20）：
 
@@ -520,7 +530,7 @@ conda run -n ros2py310 python game.py --profile repro_20260212_interactive_game_
 | `v6p2p3` | `docs/versions/v6p2p3/` | `configs/v6p2p3.json` | `runs/v6p2p3/train_20260219_142104/infer/20260219_145315` | `0.80 / 1.00` | `1.00 / 1.00` | 已运行（runs=5，待 full20） |
 | `v6p2p4` | `docs/versions/v6p2p4/` | `configs/v6p2p4.json` | `runs/v6p2p4/train_20260219_153029/infer/20260219_161252` | `0.80 / 1.00` | `1.00 / 1.00` | 已运行（runs=5，含 DDPG/SAC 对比，待 full20） |
 | `v6p2p5` | `docs/versions/v6p2p5/` | `configs/v6p2p5.json` | `runs/v6p2p5_quickcheck/20260219_025226` | `1.00 / N/A` | `1.00 / N/A` | 已完成代码隔离（含 quickcheck，待 smoke/full） |
-| `v6p3` | `docs/versions/v6p3/` | `configs/v6p3.json` | `runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151` | `1.00 / 1.00` | `1.00 / 1.00` | 已运行（迭代至 iter44；short/long 门槛未过，待继续） |
+| `v6p3` | `docs/versions/v6p3/` | `configs/v6p3.json` | `runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720` | `1.00 / 1.00` | `1.00 / 1.00` | 已运行（迭代至 iter45；short/long 门槛未过，待继续） |
 | `v6p4` | `docs/versions/v6p4/` | `configs/v6p4.json` | `N/A` | `N/A / N/A` | `N/A / N/A` | 已完成配置升级（待 smoke/full） |
 | `v6p5` | `docs/versions/v6p5/` | `configs/v6p5.json` | `N/A` | `N/A / N/A` | `N/A / N/A` | 已完成局部高分辨率观测 + CNN BatchNorm 改造与 self-check（待 smoke/full） |
 
@@ -562,6 +572,9 @@ conda run -n ros2py310 python infer.py --profile repro_20260211_forest_a_cnn_ddq
 - `success_rate(CNN-DDQN) >= success_rate(Hybrid A*-MPC)`
 - `avg_path_length(CNN-DDQN) < avg_path_length(Hybrid A*-MPC)`
 - `avg_curvature_1_m(CNN-DDQN) < avg_curvature_1_m(Hybrid A*-MPC)`
+
+终点判定模块说明（2026-02-21）：`--goal-tolerance-m` 用于“近目标区域”塑形，
+`--goal-terminal-tolerance-m` 用于终点成功判定，默认收紧为 `0.5m`。
 
 任一套件未满足任一条件，即视为未通过最终门槛。
 

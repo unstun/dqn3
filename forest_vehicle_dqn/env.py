@@ -594,9 +594,11 @@ class AMRBicycleEnv(gym.Env):
         od_cap_m: float = 2.0,
         safe_distance_m: float = 0.20,
         safe_speed_distance_m: float = 0.20,
-        # A slightly looser positional tolerance improves robustness with discrete controls
-        # and short-horizon safety shields (the paper's 0.30m can be hard to hit exactly).
+        # Goal-region tolerance (for shaping / near-goal behavior).
         goal_tolerance_m: float = 1,
+        # Terminal tolerance should be tighter than the goal region to avoid declaring
+        # success too early while still preserving stable near-goal shaping.
+        goal_terminal_tolerance_m: float = 0.5,
         goal_angle_tolerance_deg: float = 180.0,
         # To count as "reached", require the vehicle to come to a stop and straighten the wheels.
         goal_stop_speed_m_s: float = 0.05,
@@ -694,6 +696,11 @@ class AMRBicycleEnv(gym.Env):
         self.goal_tolerance_m = float(goal_tolerance_m)
         if not (self.goal_tolerance_m > 0):
             raise ValueError("goal_tolerance_m must be > 0")
+        self.goal_terminal_tolerance_m = float(goal_terminal_tolerance_m)
+        if not (self.goal_terminal_tolerance_m > 0):
+            raise ValueError("goal_terminal_tolerance_m must be > 0")
+        if float(self.goal_terminal_tolerance_m) > float(self.goal_tolerance_m):
+            raise ValueError("goal_terminal_tolerance_m must be <= goal_tolerance_m")
         self.goal_angle_tolerance_rad = float(math.radians(float(goal_angle_tolerance_deg)))
         if not (0.0 < self.goal_angle_tolerance_rad <= math.pi):
             raise ValueError("goal_angle_tolerance_deg must be in (0, 180]")
@@ -908,8 +915,13 @@ class AMRBicycleEnv(gym.Env):
         self._astar_progress_idx: int = 0
         self._astar_start_xy: tuple[int, int] = self.start_xy
 
-    def _goal_pose_reached(self, *, d_goal_m: float, alpha_rad: float) -> bool:
+    def _goal_pose_in_region(self, *, d_goal_m: float, alpha_rad: float) -> bool:
         return (float(d_goal_m) <= float(self.goal_tolerance_m)) and (
+            abs(float(alpha_rad)) <= float(self.goal_angle_tolerance_rad)
+        )
+
+    def _goal_pose_reached(self, *, d_goal_m: float, alpha_rad: float) -> bool:
+        return (float(d_goal_m) <= float(self.goal_terminal_tolerance_m)) and (
             abs(float(alpha_rad)) <= float(self.goal_angle_tolerance_rad)
         )
 
@@ -921,7 +933,7 @@ class AMRBicycleEnv(gym.Env):
     def _reverse_unlocked(self, *, min_od_m: float) -> bool:
         # Avoid opening reverse during the near-goal "stop/straighten" phase.
         reached_pose = bool(
-            self._goal_pose_reached(
+            self._goal_pose_in_region(
                 d_goal_m=float(self._distance_to_goal_m()),
                 alpha_rad=float(self._goal_relative_angle_rad()),
             )
@@ -1325,6 +1337,7 @@ class AMRBicycleEnv(gym.Env):
         dist_after = self._goal_dist_pose_m(self._x_m, self._y_m, float(self._psi_rad))
         d_goal_after = self._distance_to_goal_m()
         alpha = self._goal_relative_angle_rad()
+        in_goal_region = self._goal_pose_in_region(d_goal_m=d_goal_after, alpha_rad=alpha)
         reached_pose = self._goal_pose_reached(d_goal_m=d_goal_after, alpha_rad=alpha)
         reached_stop = self._goal_stop_reached(v_m_s=v_next, delta_rad=delta_next)
         reached = bool(reached_pose and reached_stop)
@@ -1335,15 +1348,15 @@ class AMRBicycleEnv(gym.Env):
         terminated = bool(collision or reached)
 
         # Track goal-region enter/leave transitions for shaping.
-        left_goal_region = bool(self._in_goal_region_prev) and (not bool(reached_pose))
-        self._in_goal_region_prev = bool(reached_pose)
+        left_goal_region = bool(self._in_goal_region_prev) and (not bool(in_goal_region))
+        self._in_goal_region_prev = bool(in_goal_region)
 
         # Track consecutive no-progress steps (used to unlock reverse actions for recovery).
         if math.isfinite(dist_before) and math.isfinite(dist_after):
             progress_m = float(dist_before - dist_after)
         else:
             progress_m = float(d_goal_before - d_goal_after)
-        if terminated or truncated or reached_pose:
+        if terminated or truncated or in_goal_region:
             self._no_progress_steps = 0
         else:
             if float(progress_m) >= float(self.reverse_progress_eps_m):
@@ -1358,7 +1371,7 @@ class AMRBicycleEnv(gym.Env):
         stuck = False
         # When the pose goal is reached but the stop/straighten condition is not yet satisfied,
         # allow the vehicle to remain in place without triggering the stuck terminator.
-        if not (terminated or truncated or reached_pose):
+        if not (terminated or truncated or in_goal_region):
             self._stuck_pos_history.append((float(self._x_m), float(self._y_m)))
             max_hist = int(self.stuck_steps) + 1
             if len(self._stuck_pos_history) > max_hist:
@@ -1421,7 +1434,7 @@ class AMRBicycleEnv(gym.Env):
                 reward -= self.reward_k_c * float(dv) ** 2
 
         # Goal alignment: once inside the goal region, make "stop + straighten" the dominant optimum.
-        if bool(reached_pose) and (not bool(reached_stop)) and (not bool(collision)):
+        if bool(in_goal_region) and (not bool(reached_stop)) and (not bool(collision)):
             v_thr = max(1e-6, float(self.goal_stop_speed_m_s))
             d_thr = max(1e-6, float(self.goal_stop_delta_rad))
             v_ratio2 = (abs(float(v_next)) / float(v_thr)) ** 2
@@ -1456,6 +1469,7 @@ class AMRBicycleEnv(gym.Env):
             "pose_m": (self._x_m, self._y_m, self._psi_rad),
             "collision": bool(collision),
             "reached": bool(reached),
+            "in_goal_region": bool(in_goal_region),
             "reached_pose": bool(reached_pose),
             "reached_stop": bool(reached_stop),
             "stuck": bool(stuck),

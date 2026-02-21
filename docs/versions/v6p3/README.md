@@ -413,20 +413,31 @@
     - long：`ΔSR=-0.200, ΔLen=-0.8253, ΔTime=-0.1650, ΔCurv=+0.017628`
   - failure_reason：short `reached=5`；mid `reached=5`；long `reached=4, collision=1`
   - 结论：`drop`（long 成功率下降，mid 时间回退且三套件曲率均高于 Hybrid）
+- iter45（单模块：终点判定拆分 `goal_terminal_tolerance_m`，仅推理）
+  - profile：`configs/repro_20260221_goal_terminal_tolerance_module_v1.json`
+  - infer：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720`
+  - infer run.json：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/configs/run.json`
+  - kpi：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.800, ΔLen=-3.8650, ΔTime=-2.1700, ΔCurv=-0.068477`
+    - long：`ΔSR=-0.800, ΔLen=+22.1077, ΔTime=+18.9200, ΔCurv=+0.145456`
+  - failure_reason：short `reached=1, timeout=4`；long `reached=1, timeout=4`
+  - 结论：`drop`（short/long 成功率降至 `0.2`，long 长度/时间/曲率显著退化）
 
 ## 当前结论
 - smoke（runs=3）下，`CNN-DDQN` 在 `short/long` 达到 `SR=1.000`，但 `mid` 为 `SR=0.333`。
 - `Hybrid A*-MPC` 在 `short/mid/long` 均为 `SR=1.000`。
-- 当前主要问题是：在 `runs=5` 的 short/mid/long 上，`CNN-DDQN` 仍无法同时满足 `SR>=` 且 `Len/Time<` 三条门槛。
+- 当前主要问题是：在 `runs=5` 的 short/mid/long 上，`CNN-DDQN` 仍无法同时满足 `SR>=` 且 `Len/Curv<` 三条门槛（`Time` 仅作次指标监控）。
 - 已完成严格容差复评（iter39，`goal_tolerance_m=1.0`）：`CNN-DDQN` 三套件 `SR` 维持 1.0，但长度/时间对比 Hybrid 明显变差，说明当前方案并非靠放宽容差就能通过门槛。
 - 已完成负向进展阈值复评（iter40，`forest_min_progress_m=-0.04`）：mid 的 `ΔTime` 有所回落（`+0.0900`），但 mid 曲率回升到 `+0.057609` 且三套件曲率仍高于 Hybrid，仍判定 `drop`。
 - 已完成 `Munchausen-DQN` 单模块 smoke（iter41）：short 指标改善，但 mid/long 出现 `ΔSR` 下滑与长度/时间/曲率回退，仍判定 `drop`。
 - 已完成 `CNN-PDDQN` 单模块替换 smoke（iter42）：short/mid/long 全部出现 `ΔSR<0` 且长度/时间/曲率回退，判定 `drop`。
 - 已完成 `goal_stop_delta_deg` 放宽复评（iter43，`3.0 -> 4.0`）：short/mid 与 iter40 完全一致，long 仅有微小浮动（`ΔLen -1.1054 -> -1.1048`，`ΔTime -0.1400 -> -0.1300`，`ΔCurv +0.008304 -> +0.008361`），仍判定 `drop`。
 - 已完成 `forest_adm_horizon` 缩短复评（iter44，`40 -> 35`）：short 长度/时间仍优于 Hybrid，但 mid 时间回退到 `+0.7100` 且 long 成功率降为 `0.8`，判定 `drop`。
+- 已完成终点判定拆分复评（iter45，`goal_tolerance_m=1.0`，`goal_terminal_tolerance_m=0.5`）：short/long 成功率均降至 `0.2`，long 长度/时间/曲率显著劣化，判定 `drop`。
 
 ## 下一步
 1. 保持 SSH-first（`ubuntu-zzh`）执行，继续只做模型/奖励/时序结构增量。
 2. 下一轮停止“终点/停止/admissibility 容差口径”类调参，改做模块增强（网络结构、损失函数、replay 机制）以获得可解释性能提升。
-  - 注：`iter16(per_beta=18000)`、`iter21(per_beta=9000)`、`iter22(min_progress=0.005)`、`iter23(goal_stop_delta=5)`、`iter24(k_delta=1.4)`、`iter25(stopspeed=0.25)`、`iter26(min_od=0.0005)`、`iter27(goaltol=3.0)`、`iter28(stop2)`、`iter29(stopspeed=0.30)`、`iter30(min_od=0.001)`、`iter31(min_od=0.005)`、`iter32(min_progress=-0.03)`、`iter33(min_od=0.03)`、`iter34(min_od=0.025)`、`iter35(min_od=0.019)`、`iter36(min_od=0.021)`、`iter37(stopspeed=0.30,min_od=0.021)`、`iter38(min_progress=-0.02,min_od=0.021,stopspeed=0.25)`、`iter39(goaltol=1.0,min_progress=-0.02,min_od=0.021)`、`iter40(min_progress=-0.04,min_od=0.021,stopspeed=0.25)`、`iter41(munchausen_v1)`、`iter42(cnn_pddqn_munchausen_v1)`、`iter43(stop4)` 与 `iter44(h35)` 均未改善门槛表现。
+  - 注：`iter16(per_beta=18000)`、`iter21(per_beta=9000)`、`iter22(min_progress=0.005)`、`iter23(goal_stop_delta=5)`、`iter24(k_delta=1.4)`、`iter25(stopspeed=0.25)`、`iter26(min_od=0.0005)`、`iter27(goaltol=3.0)`、`iter28(stop2)`、`iter29(stopspeed=0.30)`、`iter30(min_od=0.001)`、`iter31(min_od=0.005)`、`iter32(min_progress=-0.03)`、`iter33(min_od=0.03)`、`iter34(min_od=0.025)`、`iter35(min_od=0.019)`、`iter36(min_od=0.021)`、`iter37(stopspeed=0.30,min_od=0.021)`、`iter38(min_progress=-0.02,min_od=0.021,stopspeed=0.25)`、`iter39(goaltol=1.0,min_progress=-0.02,min_od=0.021)`、`iter40(min_progress=-0.04,min_od=0.021,stopspeed=0.25)`、`iter41(munchausen_v1)`、`iter42(cnn_pddqn_munchausen_v1)`、`iter43(stop4)`、`iter44(h35)` 与 `iter45(goal_terminal_split)` 均未改善门槛表现。
 3. 每轮 train/infer 后同步更新本版本四件套与中英文 README 的最新命令/路径。

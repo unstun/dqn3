@@ -540,7 +540,16 @@
     - short/mid/long 关键指标：short `ΔSR=+0.000, ΔLen=-2.3777, ΔTime=-0.7600, ΔCurv=+0.044134`；mid `ΔSR=+0.000, ΔLen=-0.8283, ΔTime=+0.7100, ΔCurv=+0.074414`；long `ΔSR=-0.200, ΔLen=-0.8253, ΔTime=-0.1650, ΔCurv=+0.017628`
     - failure_reason（CNN-DDQN）：short `reached=5`；mid `reached=5`；long `reached=4, collision=1`
     - 结论：未通过门槛，drop（long 成功率下降，mid 时间与三套件曲率回退，无可保留增益）。
-  - iter6/iter7/iter8/iter9/iter10/iter11/iter12/iter13/iter14/iter15/iter16/iter17/iter18/iter19/iter20/iter21/iter22/iter23/iter24/iter25/iter26/iter27/iter28/iter29/iter30/iter31/iter32/iter33/iter34/iter35/iter36/iter37/iter38/iter39/iter40/iter41/iter42/iter43/iter44 结论：均未通过门槛（成功率/路径长度/曲率三项不同时满足），全部 drop。
+  - iter45（单模块：终点判定拆分 `goal_terminal_tolerance_m`，仅推理）:
+    - remote self-check command: `ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+    - remote infer command: `ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_goal_terminal_tolerance_module_v1 --models runs/v6p3_smoke_ssh_ubuntu_zzh_20260219/train_20260220_110242/models"'`
+    - infer run_dir: `runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720`
+    - infer run_json: `runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/configs/run.json`
+    - kpi: `runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/table2_kpis_mean_raw.csv`
+    - short/long 关键指标：short `ΔSR=-0.800, ΔLen=-3.8650, ΔTime=-2.1700, ΔCurv=-0.068477`；long `ΔSR=-0.800, ΔLen=+22.1077, ΔTime=+18.9200, ΔCurv=+0.145456`
+    - failure_reason（CNN-DDQN）：short `reached=1, timeout=4`；long `reached=1, timeout=4`
+    - 结论：未通过门槛，drop（short/long 成功率降至 `0.2`，long 长度/时间/曲率显著退化）。
+  - iter6/iter7/iter8/iter9/iter10/iter11/iter12/iter13/iter14/iter15/iter16/iter17/iter18/iter19/iter20/iter21/iter22/iter23/iter24/iter25/iter26/iter27/iter28/iter29/iter30/iter31/iter32/iter33/iter34/iter35/iter36/iter37/iter38/iter39/iter40/iter41/iter42/iter43/iter44/iter45 结论：均未通过门槛（成功率/路径长度/曲率三项不同时满足），全部 drop。
 
 ## 默认环境 / Default environment
 

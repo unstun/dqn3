@@ -1153,3 +1153,32 @@
 ### 38.4 结论
 - iter44 未通过门槛，判定 `drop`。
 - 相比 iter40（`forest_adm_horizon=40`），iter44（`forest_adm_horizon=35`）在 short/mid/long 三套件均出现曲率回退，mid 时间回退到 `+0.7100`，且 long 成功率下降到 `0.8`，无可保留增益。
+
+## 三十九、2026-02-21 SSH-first 单模块 iter45（终点判定拆分，infer-only，runs=5，short/long）
+
+### 39.1 数据来源
+- profile：`configs/repro_20260221_goal_terminal_tolerance_module_v1.json`
+- remote self-check command：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+- remote infer command：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_goal_terminal_tolerance_module_v1 --models runs/v6p3_smoke_ssh_ubuntu_zzh_20260219/train_20260220_110242/models"'`
+- infer：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720`
+- infer run.json：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/configs/run.json`
+- kpi（均值）：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/table2_kpis_mean_raw.csv`
+- kpi（逐回合）：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/table2_kpis_raw.csv`
+
+### 39.2 指标对比（`CNN-DDQN - Hybrid A*-MPC`）
+| 迭代 | 套件 | Δsuccess_rate | Δavg_path_length | Δpath_time_s | Δavg_curvature_1_m | 门槛检查（SR>= / Len< / Curv<） |
+|---|---|---:|---:|---:|---:|---|
+| iter45-goal-terminal-split | short | -0.800 | -3.8650 | -2.1700 | -0.068477 | ❌ / ✅ / ✅ |
+| iter45-goal-terminal-split | long | -0.800 | +22.1077 | +18.9200 | +0.145456 | ❌ / ❌ / ❌ |
+
+### 39.3 failure_reason 分布（runs=5）
+- `CNN-DDQN`：
+  - short：`reached=1, timeout=4`
+  - long：`reached=1, timeout=4`
+- `Hybrid A*-MPC`：
+  - short：`reached=5`
+  - long：`reached=5`
+
+### 39.4 结论
+- iter45 未通过门槛，判定 `drop`。
+- 终点判定拆分后（`goal_tolerance_m=1.0`，`goal_terminal_tolerance_m=0.5`），short/long 成功率均从 `1.0` 下降到 `0.2`；long 的长度、时间、曲率均显著劣于 Hybrid，无可保留增益。
