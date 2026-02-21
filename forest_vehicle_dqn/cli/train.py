@@ -5,7 +5,7 @@ import json
 import math
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -72,6 +72,17 @@ def format_elapsed_s(seconds: float) -> str:
         return f"{int(minutes)}m{sec:04.1f}s"
     hours, rem_minutes = divmod(minutes, 60.0)
     return f"{int(hours)}h{int(rem_minutes):02d}m{sec:04.1f}s"
+
+
+def _safe_float(value: object, *, default: float) -> float:
+    if isinstance(value, (bool, int, float, np.integer, np.floating)):
+        return float(value)
+    if isinstance(value, str):
+        try:
+            return float(value)
+        except ValueError:
+            return float(default)
+    return float(default)
 
 
 def make_progress_writer(progress: bool) -> Callable[[str], None]:
@@ -374,6 +385,46 @@ def forest_stop_action(env: AMRBicycleEnv) -> int:
             best_action = int(a_id)
 
     return int(best_action)
+
+
+def _forest_replay_thresholds(
+    env: AMRBicycleEnv,
+    *,
+    replay_near_goal_factor: float,
+    replay_hazard_od_m: float,
+) -> tuple[float, float]:
+    near_goal_dist_m = max(0.0, float(replay_near_goal_factor)) * float(env.goal_tolerance_m)
+    hazard_od_m_thr = float(replay_hazard_od_m)
+    if hazard_od_m_thr <= 0.0:
+        hazard_od_m_thr = max(
+            0.0,
+            2.0 * float(env.safe_distance_m),
+            float(env.safe_speed_distance_m),
+            0.4,
+        )
+    return float(near_goal_dist_m), float(hazard_od_m_thr)
+
+
+def _forest_replay_flags_from_step_info(
+    *,
+    info: Mapping[str, object],
+    near_goal_dist_m: float,
+    hazard_od_m_thr: float,
+) -> int:
+    replay_flags = 0
+    d_goal_m = _safe_float(info.get("d_goal_m", float("inf")), default=float("inf"))
+    if math.isfinite(d_goal_m) and (float(d_goal_m) <= float(near_goal_dist_m)):
+        replay_flags |= int(FLAG_NEAR_GOAL)
+
+    if bool(info.get("stuck", False)):
+        replay_flags |= int(FLAG_STUCK)
+
+    od_m = _safe_float(info.get("od_m", float("inf")), default=float("inf"))
+    if math.isfinite(od_m) and (od_m >= 0.0) and (od_m <= float(hazard_od_m_thr)):
+        replay_flags |= int(FLAG_HAZARD)
+    if bool(info.get("collision", False)):
+        replay_flags |= int(FLAG_HAZARD)
+    return int(replay_flags)
 
 
 def _forest_policy_action_from_q(
@@ -752,11 +803,13 @@ def collect_forest_demos(
     astar_seed: int,
     astar_timeout_s: float,
     astar_max_expanded: int,
+    replay_near_goal_factor: float,
+    replay_hazard_od_m: float,
     forest_demo_filter_min_progress_ratio: float,
     forest_demo_filter_min_progress_per_step_m: float,
     forest_demo_filter_max_steps: int,
     progress_write: Callable[[str], None] | None = None,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     expert = str(forest_expert).lower().strip()
     if expert == "auto":
         expert = "hybrid_astar"
@@ -770,6 +823,13 @@ def collect_forest_demos(
     next_mask_buf = np.ones((n, int(env.action_space.n)), dtype=np.bool_)
     done_buf = np.zeros((n,), dtype=np.float32)
     trunc_buf = np.zeros((n,), dtype=np.float32)
+    flags_buf = np.zeros((n,), dtype=np.uint8)
+
+    near_goal_dist_m, hazard_od_m_thr = _forest_replay_thresholds(
+        env,
+        replay_near_goal_factor=float(replay_near_goal_factor),
+        replay_hazard_od_m=float(replay_hazard_od_m),
+    )
 
     def log(msg: str) -> None:
         if progress_write is not None:
@@ -812,7 +872,7 @@ def collect_forest_demos(
     while added < n and demo_ep < int(max_demo_eps):
         opts = None
         if forest_random_start_goal:
-            bucket_idx: int | None = None
+            sample_bucket_idx: int | None = None
             if bool(forest_curriculum):
                 min_dist = float(forest_rand_min_dist_m)
                 p_demo = float(np.clip(float(demo_ep) / float(max(1, int(max_demo_eps) - 1)), 0.0, 1.0))
@@ -823,12 +883,12 @@ def collect_forest_demos(
                     curriculum_progress=float(p_demo),
                 )
             else:
-                bucket_idx = choose_bucket()
+                sample_bucket_idx = choose_bucket()
                 diag_m = max(1e-6, float(getattr(env, "_diag_m", 1.0)))
                 bmin_ratio = 0.0
                 bmax_ratio = 0.0
-                if bucket_idx is not None:
-                    bmin_ratio, bmax_ratio = bucket_ratio_bounds[int(bucket_idx)]
+                if sample_bucket_idx is not None:
+                    bmin_ratio, bmax_ratio = bucket_ratio_bounds[int(sample_bucket_idx)]
 
                 min_dist = max(float(forest_rand_min_dist_m), float(bmin_ratio) * float(diag_m))
                 hard_max = None if forest_rand_max_dist_m is None else float(forest_rand_max_dist_m)
@@ -836,9 +896,9 @@ def collect_forest_demos(
                 max_dist: float | None
                 if hard_max is None and bucket_max is None:
                     max_dist = None
-                elif hard_max is None:
+                elif hard_max is None and bucket_max is not None:
                     max_dist = float(bucket_max)
-                elif bucket_max is None:
+                elif bucket_max is None and hard_max is not None:
                     max_dist = float(hard_max)
                 else:
                     max_dist = float(min(float(hard_max), float(bucket_max)))
@@ -863,8 +923,8 @@ def collect_forest_demos(
         reached = False
         expert_step_failed = False
         start_goal_dist_m = float(getattr(env, "_distance_to_goal_m")())
-        last_info: dict[str, object] = {}
-        ep: list[tuple[np.ndarray, int, float, np.ndarray, bool, bool, np.ndarray]] = []
+        last_info: Mapping[str, object] = {}
+        ep: list[tuple[np.ndarray, int, float, np.ndarray, bool, bool, np.ndarray, int]] = []
         while not (done or truncated):
             try:
                 a = forest_expert_action(
@@ -885,6 +945,11 @@ def collect_forest_demos(
                 break
             next_obs, reward, done, truncated, info = env.step(int(a))
             last_info = dict(info)
+            replay_flags = _forest_replay_flags_from_step_info(
+                info=last_info,
+                near_goal_dist_m=float(near_goal_dist_m),
+                hazard_od_m_thr=float(hazard_od_m_thr),
+            )
             next_mask = (
                 env.admissible_action_mask(
                     horizon_steps=adm_h,
@@ -896,7 +961,18 @@ def collect_forest_demos(
                 else full_next_mask
             )
             reached = bool(reached or bool(info.get("reached", False)))
-            ep.append((obs, int(a), float(reward), next_obs, bool(done), bool(truncated), next_mask))
+            ep.append(
+                (
+                    obs,
+                    int(a),
+                    float(reward),
+                    next_obs,
+                    bool(done),
+                    bool(truncated),
+                    next_mask,
+                    int(replay_flags),
+                )
+            )
             obs = next_obs
 
         if bool(expert_step_failed):
@@ -905,10 +981,11 @@ def collect_forest_demos(
 
         if bool(reached):
             steps_ep = int(len(ep))
-            end_goal_dist_m = float(last_info.get("d_goal_m", 0.0))
+            end_goal_dist_m = _safe_float(last_info.get("d_goal_m", 0.0), default=0.0)
             goal_progress_m = max(0.0, float(start_goal_dist_m) - float(end_goal_dist_m))
             progress_ratio = float(goal_progress_m) / float(max(1e-6, float(start_goal_dist_m)))
             progress_per_step_m = float(goal_progress_m) / float(max(1, int(steps_ep)))
+            keep_bucket_idx: int | None = None
             if (keep_max_steps > 0 and int(steps_ep) > int(keep_max_steps)) or (
                 float(progress_ratio) < float(keep_min_ratio)
             ) or (float(progress_per_step_m) < float(keep_min_prog_per_step)):
@@ -918,18 +995,18 @@ def collect_forest_demos(
             if bool(forest_random_start_goal) and (not bool(forest_curriculum)):
                 ratio = _forest_pair_dist_ratio(env)
                 if ratio < float(bucket_ratio_bounds[0][1]):
-                    bucket_idx = 0
+                    keep_bucket_idx = 0
                 elif ratio < float(bucket_ratio_bounds[1][1]):
-                    bucket_idx = 1
+                    keep_bucket_idx = 1
                 else:
-                    bucket_idx = 2
-                if int(bucket_added[bucket_idx]) >= int(bucket_target[bucket_idx]):
+                    keep_bucket_idx = 2
+                if int(bucket_added[int(keep_bucket_idx)]) >= int(bucket_target[int(keep_bucket_idx)]):
                     demo_ep += 1
                     continue
 
             if int(added + len(ep)) > int(n):
                 break
-            for o, a, r, no, d, tr, nm in ep:
+            for o, a, r, no, d, tr, nm, rf in ep:
                 obs_buf[added] = o
                 next_obs_buf[added] = no
                 act_buf[added] = int(a)
@@ -937,11 +1014,12 @@ def collect_forest_demos(
                 next_mask_buf[added] = nm
                 done_buf[added] = 1.0 if bool(d) else 0.0
                 trunc_buf[added] = 1.0 if bool(tr) else 0.0
+                flags_buf[added] = np.uint8(int(rf) & 0xFF)
                 added += 1
                 if added >= n:
                     break
-            if bool(forest_random_start_goal) and (not bool(forest_curriculum)):
-                bucket_added[int(bucket_idx)] += int(len(ep))
+            if bool(forest_random_start_goal) and (not bool(forest_curriculum)) and keep_bucket_idx is not None:
+                bucket_added[int(keep_bucket_idx)] += int(len(ep))
         demo_ep += 1
 
         now = time.perf_counter()
@@ -983,6 +1061,7 @@ def collect_forest_demos(
         next_mask_buf[:added],
         done_buf[:added],
         trunc_buf[:added],
+        flags_buf[:added],
     )
 
 
@@ -1012,7 +1091,7 @@ def train_one(
     forest_demo_pretrain_early_stop_patience: int,
     forest_demo_horizon: int,
     forest_demo_w_clearance: float,
-    forest_demo_data: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None,
+    forest_demo_data: tuple[np.ndarray, ...] | None,
     forest_expert: str,
     forest_expert_exploration: bool,
     forest_action_shield: bool,
@@ -1209,15 +1288,11 @@ def train_one(
     near_goal_dist_m = 0.0
     hazard_od_m_thr = float(replay_hazard_od_m)
     if isinstance(env, AMRBicycleEnv):
-        near_goal_factor = max(0.0, float(replay_near_goal_factor))
-        near_goal_dist_m = float(near_goal_factor) * float(env.goal_tolerance_m)
-        if hazard_od_m_thr <= 0.0:
-            hazard_od_m_thr = max(
-                0.0,
-                2.0 * float(env.safe_distance_m),
-                float(env.safe_speed_distance_m),
-                0.4,
-            )
+        near_goal_dist_m, hazard_od_m_thr = _forest_replay_thresholds(
+            env,
+            replay_near_goal_factor=float(replay_near_goal_factor),
+            replay_hazard_od_m=float(replay_hazard_od_m),
+        )
 
     returns = np.zeros((episodes,), dtype=np.float32)
     global_step = 0
@@ -1342,13 +1417,18 @@ def train_one(
         )
         log(f"[train] [{run_label}] Demo prefill start: target={int(demo_target)}")
         if forest_demo_data is not None:
-            obs_buf, act_buf, rew_buf, next_obs_buf, next_mask_buf, done_buf, trunc_buf = forest_demo_data
+            if int(len(forest_demo_data)) >= 8:
+                obs_buf, act_buf, rew_buf, next_obs_buf, next_mask_buf, done_buf, trunc_buf, flags_buf = forest_demo_data
+            else:
+                obs_buf, act_buf, rew_buf, next_obs_buf, next_mask_buf, done_buf, trunc_buf = forest_demo_data
+                flags_buf = np.zeros((int(obs_buf.shape[0]),), dtype=np.uint8)
             n = int(min(int(demo_target), int(obs_buf.shape[0])))
             log(
                 f"[train] [{run_label}] Use cached demos: available={int(obs_buf.shape[0])}, "
                 f"load={int(n)}"
             )
             for i in range(n):
+                replay_flags = int(flags_buf[i]) if int(i) < int(flags_buf.shape[0]) else 0
                 agent.observe(
                     obs_buf[i],
                     int(act_buf[i]),
@@ -1358,6 +1438,7 @@ def train_one(
                     demo=True,
                     truncated=bool(trunc_buf[i] > 0.5),
                     next_action_mask=next_mask_buf[i],
+                    replay_flags=int(replay_flags),
                 )
             global_step += int(n)
             log(
@@ -1395,7 +1476,7 @@ def train_one(
                 truncated = False
                 reached = False
                 expert_step_failed = False
-                ep: list[tuple[np.ndarray, int, float, np.ndarray, bool, bool, np.ndarray]] = []
+                demo_traj: list[tuple[np.ndarray, int, float, np.ndarray, bool, bool, np.ndarray, int]] = []
                 while not (done or truncated):
                     try:
                         a = forest_expert_action_local()
@@ -1403,20 +1484,37 @@ def train_one(
                         expert_step_failed = True
                         break
                     next_obs, reward, done, truncated, info = env.step(a)
+                    info_dict = dict(info)
+                    replay_flags = _forest_replay_flags_from_step_info(
+                        info=info_dict,
+                        near_goal_dist_m=float(near_goal_dist_m),
+                        hazard_od_m_thr=float(hazard_od_m_thr),
+                    )
                     next_mask = env.admissible_action_mask(
                         horizon_steps=adm_h,
                         min_od_m=float(min_od_m),
                         min_progress_m=min_prog_m,
                         fallback_to_safe=True,
                     )
-                    reached = bool(reached or bool(info.get("reached", False)))
-                    ep.append((obs, int(a), float(reward), next_obs, bool(done), bool(truncated), next_mask))
+                    reached = bool(reached or bool(info_dict.get("reached", False)))
+                    demo_traj.append(
+                        (
+                            obs,
+                            int(a),
+                            float(reward),
+                            next_obs,
+                            bool(done),
+                            bool(truncated),
+                            next_mask,
+                            int(replay_flags),
+                        )
+                    )
                     obs = next_obs
                 if bool(expert_step_failed):
                     demo_ep += 1
                     continue
                 if bool(reached):
-                    for o, a, r, no, d, tr, nm in ep:
+                    for o, a, r, no, d, tr, nm, rf in demo_traj:
                         agent.observe(
                             o,
                             int(a),
@@ -1426,6 +1524,7 @@ def train_one(
                             demo=True,
                             truncated=bool(tr),
                             next_action_mask=nm,
+                            replay_flags=int(rf),
                         )
                         demo_added += 1
                         global_step += 1
@@ -1483,7 +1582,7 @@ def train_one(
                     obs_eval, _ = env.reset(seed=int(seed) + 199_999 + int(i), options=eval_opts)
                     done_eval = False
                     trunc_eval = False
-                    info_eval: dict[str, object] = {}
+                    info_eval: Mapping[str, object] = {}
                     while not (done_eval or trunc_eval):
                         a_eval, _ = _forest_greedy_action(obs_eval)
                         obs_eval, _r, done_eval, trunc_eval, info_eval = env.step(int(a_eval))
@@ -1846,7 +1945,7 @@ def train_one(
         done = False
         truncated = False
         ep_steps = 0
-        last_info: dict[str, object] = {}
+        last_info: Mapping[str, object] = {}
         ep_buffer: list[tuple[np.ndarray, int, float, np.ndarray, bool, bool, bool, np.ndarray | None, int]] = []
         pending_updates = 0
 
@@ -1962,19 +2061,12 @@ def train_one(
                         action_mask = next_mask
 
             replay_flags = 0
-            if isinstance(env, AMRBicycleEnv) and bool(getattr(agent_cfg, "replay_stratified", False)):
-                d_goal_m = float(last_info.get("d_goal_m", float("inf")))
-                if math.isfinite(d_goal_m) and (float(d_goal_m) <= float(near_goal_dist_m)):
-                    replay_flags |= int(FLAG_NEAR_GOAL)
-
-                if bool(last_info.get("stuck", False)):
-                    replay_flags |= int(FLAG_STUCK)
-
-                od_m = float(last_info.get("od_m", float("inf")))
-                if math.isfinite(od_m) and (od_m >= 0.0) and (od_m <= float(hazard_od_m_thr)):
-                    replay_flags |= int(FLAG_HAZARD)
-                if bool(last_info.get("collision", False)):
-                    replay_flags |= int(FLAG_HAZARD)
+            if isinstance(env, AMRBicycleEnv):
+                replay_flags = _forest_replay_flags_from_step_info(
+                    info=last_info,
+                    near_goal_dist_m=float(near_goal_dist_m),
+                    hazard_od_m_thr=float(hazard_od_m_thr),
+                )
             # Time-limit truncation should not be treated as terminal for bootstrapping.
             # Only mark expert transitions as demos when the *episode* reaches the goal.
             # Failed expert steps are still useful off-policy data, but should not be imitated/preserved.
@@ -2426,9 +2518,9 @@ def _convert_discrete_demos_to_continuous(
 
     ``action_table`` shape ``(n_discrete_actions, 2)`` maps each discrete
     action index to ``[delta_dot_rad_s, accel_m_s2]``.  ``forest_demo_data``
-    is the 7-tuple returned by :func:`collect_forest_demos`.
+    is the tuple returned by :func:`collect_forest_demos`.
     """
-    obs_buf, act_buf, rew_buf, next_obs_buf, _mask_buf, done_buf, _trunc_buf = forest_demo_data
+    obs_buf, act_buf, rew_buf, next_obs_buf, _mask_buf, done_buf, _trunc_buf, *_rest = forest_demo_data
     n = int(obs_buf.shape[0])
     cont_actions = action_table[act_buf[:n].astype(np.int64)].astype(np.float32)
     return obs_buf[:n], cont_actions, rew_buf[:n], next_obs_buf[:n], done_buf[:n]
@@ -2799,6 +2891,33 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ap.add_argument("--hidden-layers", type=int, default=3, help="Q-network hidden layer count.")
     ap.add_argument("--hidden-dim", type=int, default=256, help="Q-network hidden width.")
+    ap.add_argument(
+        "--dueling",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Enable dueling Q-heads (V/A decomposition) for DQN-family agents.",
+    )
+    ap.add_argument(
+        "--cnn-control-lstm",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help=(
+            "CNN-only: encode control-history scalars with an LSTM before the Q-head. "
+            "Requires forest observation control history (10 + 2*k scalars)."
+        ),
+    )
+    ap.add_argument(
+        "--cnn-control-lstm-hidden-dim",
+        type=int,
+        default=64,
+        help="CNN-only: hidden size for the control-history LSTM encoder.",
+    )
+    ap.add_argument(
+        "--cnn-control-lstm-layers",
+        type=int,
+        default=1,
+        help="CNN-only: number of stacked layers in the control-history LSTM encoder.",
+    )
     ap.add_argument("--cont-actor-lr", type=float, default=3e-4, help="DDPG/SAC: actor learning rate.")
     ap.add_argument("--cont-critic-lr", type=float, default=3e-4, help="DDPG/SAC: critic learning rate.")
     ap.add_argument("--cont-tau", type=float, default=0.005, help="DDPG/SAC: Polyak averaging factor.")
@@ -2854,6 +2973,15 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     ap.add_argument("--dqfd-n-step", type=int, default=10, help="When --demo-mode=dqfd: n-step return horizon n.")
+    ap.add_argument(
+        "--n-step",
+        type=int,
+        default=0,
+        help=(
+            "Override n-step return horizon for all DQN-family modes. "
+            "Set >0 to force a fixed horizon; 0 keeps mode defaults (legacy=3, dqfd=--dqfd-n-step)."
+        ),
+    )
     ap.add_argument("--dqfd-lambda-n", type=float, default=1.0, help="When --demo-mode=dqfd: n-step TD loss weight.")
     ap.add_argument("--dqfd-l2", type=float, default=1e-5, help="When --demo-mode=dqfd: L2 regularization weight.")
     ap.add_argument("--demo-lambda", type=float, default=1.0, help="Demo large-margin loss weight (DQfD).")
@@ -2866,6 +2994,30 @@ def build_parser() -> argparse.ArgumentParser:
             "Training-only: BCE weight for admissibility auxiliary head (CNN only). "
             "Inference still uses pure argmax(Q) without masking/replacement."
         ),
+    )
+    ap.add_argument(
+        "--munchausen",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Enable Munchausen-DQN target shaping (log-policy bonus + soft Bellman backup).",
+    )
+    ap.add_argument(
+        "--munchausen-tau",
+        type=float,
+        default=0.03,
+        help="Munchausen temperature tau for log-policy and soft value backup.",
+    )
+    ap.add_argument(
+        "--munchausen-alpha",
+        type=float,
+        default=0.9,
+        help="Munchausen scaling alpha for the clipped log-policy term added to reward.",
+    )
+    ap.add_argument(
+        "--munchausen-log-policy-clip-min",
+        type=float,
+        default=-1.0,
+        help="Lower clip bound for tau*log(pi(a|s)); upper bound is fixed at 0.",
     )
     ap.add_argument("--per-alpha", type=float, default=0.4, help="When --demo-mode=dqfd: PER exponent alpha.")
     ap.add_argument("--per-beta0", type=float, default=0.6, help="When --demo-mode=dqfd: PER IS exponent beta start.")
@@ -3177,6 +3329,24 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     ap.add_argument(
+        "--forest-obs-include-prev-controls",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help=(
+            "Forest-only: append previous control commands (prev delta_dot / prev accel) to observation scalars. "
+            "This provides lightweight temporal context without planner fallback tricks."
+        ),
+    )
+    ap.add_argument(
+        "--forest-obs-control-history-len",
+        type=int,
+        default=0,
+        help=(
+            "Forest-only: number of previous control steps to append to observations (2 scalars per step). "
+            "When >0, overrides the legacy --forest-obs-include-prev-controls boolean."
+        ),
+    )
+    ap.add_argument(
         "--forest-curriculum",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -3352,6 +3522,30 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=1.5,
         help="Forest-only: steering-change smoothness penalty coefficient (reward k_delta).",
+    )
+    ap.add_argument(
+        "--forest-reward-k-kappa",
+        type=float,
+        default=0.2,
+        help="Forest-only: curvature magnitude penalty coefficient (reward k_kappa).",
+    )
+    ap.add_argument(
+        "--forest-reward-k-delta-dot",
+        type=float,
+        default=0.0,
+        help="Forest-only: steering-rate magnitude penalty coefficient (reward k_delta_dot).",
+    )
+    ap.add_argument(
+        "--forest-reward-k-jerk-delta-dot",
+        type=float,
+        default=0.0,
+        help="Forest-only: steering-rate jerk penalty coefficient (reward k_jerk_delta_dot).",
+    )
+    ap.add_argument(
+        "--forest-reward-k-jerk-a",
+        type=float,
+        default=0.0,
+        help="Forest-only: acceleration jerk penalty coefficient (reward k_jerk_a).",
     )
     ap.add_argument(
         "--forest-reward-no-progress-penalty",
@@ -3841,12 +4035,20 @@ def main(argv: list[str] | None = None) -> int:
         eps_decay=int(eps_decay),
         hidden_layers=int(getattr(args, "hidden_layers", agent_cfg.hidden_layers)),
         hidden_dim=int(getattr(args, "hidden_dim", agent_cfg.hidden_dim)),
+        dueling=bool(getattr(args, "dueling", agent_cfg.dueling)),
+        cnn_control_lstm=bool(getattr(args, "cnn_control_lstm", False)),
+        cnn_control_lstm_hidden_dim=int(getattr(args, "cnn_control_lstm_hidden_dim", 64)),
+        cnn_control_lstm_layers=int(getattr(args, "cnn_control_lstm_layers", 1)),
         demo_mode=str(demo_mode),
         dqfd_lambda_n=float(getattr(args, "dqfd_lambda_n", 1.0)),
         l2_reg=float(getattr(args, "dqfd_l2", 0.0)),
         demo_lambda=float(getattr(args, "demo_lambda", agent_cfg.demo_lambda)),
         demo_margin=float(getattr(args, "demo_margin", agent_cfg.demo_margin)),
         aux_admissibility_lambda=float(getattr(args, "aux_admissibility_lambda", 0.0)),
+        munchausen=bool(getattr(args, "munchausen", False)),
+        munchausen_tau=float(getattr(args, "munchausen_tau", 0.03)),
+        munchausen_alpha=float(getattr(args, "munchausen_alpha", 0.9)),
+        munchausen_log_policy_clip_min=float(getattr(args, "munchausen_log_policy_clip_min", -1.0)),
         replay_stratified=bool(args.replay_stratified),
         replay_prioritized=bool(demo_mode == "dqfd"),
         per_alpha=float(getattr(args, "per_alpha", 0.4)),
@@ -3865,7 +4067,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     legacy_n_step = 3
     dqfd_n_step = int(max(1, int(getattr(args, "dqfd_n_step", 10))))
-    n_step = int(dqfd_n_step if demo_mode == "dqfd" else legacy_n_step)
+    n_step_override = int(getattr(args, "n_step", 0))
+    if int(n_step_override) < 0:
+        raise SystemExit("--n-step must be >= 0")
+    if bool(agent_cfg.munchausen):
+        if float(agent_cfg.munchausen_tau) <= 0.0:
+            raise SystemExit("--munchausen-tau must be > 0 when --munchausen is enabled")
+        if float(agent_cfg.munchausen_alpha) < 0.0:
+            raise SystemExit("--munchausen-alpha must be >= 0")
+        if float(agent_cfg.munchausen_log_policy_clip_min) > 0.0:
+            raise SystemExit("--munchausen-log-policy-clip-min must be <= 0")
+    n_step = int(n_step_override) if int(n_step_override) > 0 else int(dqfd_n_step if demo_mode == "dqfd" else legacy_n_step)
     dqn_cfg = replace(agent_cfg, n_step=n_step)
     ddqn_cfg = replace(agent_cfg, n_step=n_step)
     pddqn_cfg = replace(agent_cfg, n_step=n_step, target_update_tau=0.01)
@@ -3977,6 +4189,10 @@ def main(argv: list[str] | None = None) -> int:
                 goal_stop_delta_deg=float(args.goal_stop_delta_deg),
                 reward_k_t=float(args.forest_reward_k_t),
                 reward_k_delta=float(args.forest_reward_k_delta),
+                reward_k_kappa=float(args.forest_reward_k_kappa),
+                reward_k_delta_dot=float(args.forest_reward_k_delta_dot),
+                reward_k_jerk_delta_dot=float(args.forest_reward_k_jerk_delta_dot),
+                reward_k_jerk_a=float(args.forest_reward_k_jerk_a),
                 reward_no_progress_penalty=float(args.forest_reward_no_progress_penalty),
                 reward_no_progress_eps_m=float(args.forest_reward_no_progress_eps_m),
                 reward_idle_speed_m_s=float(args.forest_reward_idle_speed_m_s),
@@ -3985,6 +4201,8 @@ def main(argv: list[str] | None = None) -> int:
                 action_delta_dot_bins=int(args.forest_action_delta_dot_bins),
                 action_accel_bins=int(args.forest_action_accel_bins),
                 action_grid_power=float(args.forest_action_grid_power),
+                obs_include_prev_controls=bool(getattr(args, "forest_obs_include_prev_controls", False)),
+                obs_control_history_len=int(getattr(args, "forest_obs_control_history_len", 0)),
             )
             forest_demo_data = None
             need_demos_for_dqn = bool(selected_dqn_algos) and bool(args.forest_demo_prefill) and int(args.learning_starts) > 0
@@ -4035,6 +4253,8 @@ def main(argv: list[str] | None = None) -> int:
                     astar_seed=int(args.seed + 1000),
                     astar_timeout_s=float(astar_timeout_s),
                     astar_max_expanded=int(astar_max_expanded),
+                    replay_near_goal_factor=float(args.replay_near_goal_factor),
+                    replay_hazard_od_m=float(args.replay_hazard_od_m),
                     forest_demo_filter_min_progress_ratio=float(args.forest_demo_filter_min_progress_ratio),
                     forest_demo_filter_min_progress_per_step_m=float(args.forest_demo_filter_min_progress_per_step_m),
                     forest_demo_filter_max_steps=int(args.forest_demo_filter_max_steps),

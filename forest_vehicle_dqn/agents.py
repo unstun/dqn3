@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
@@ -37,6 +37,10 @@ class AgentConfig:
 
     hidden_layers: int = 3
     hidden_dim: int = 256
+    dueling: bool = False
+    cnn_control_lstm: bool = False
+    cnn_control_lstm_hidden_dim: int = 64
+    cnn_control_lstm_layers: int = 1
 
     # Expert margin loss (DQfD-style) for forest stabilization.
     demo_margin: float = 0.8
@@ -68,6 +72,11 @@ class AgentConfig:
     # Training-only admissibility auxiliary supervision (BCE on per-action admissibility mask).
     # Inference remains pure argmax(Q) and never consults this head.
     aux_admissibility_lambda: float = 0.0
+    # Munchausen-DQN-style reward augmentation + soft Bellman backup.
+    munchausen: bool = False
+    munchausen_tau: float = 0.03
+    munchausen_alpha: float = 0.9
+    munchausen_log_policy_clip_min: float = -1.0
 
 
 AlgoArch = Literal["mlp", "cnn"]
@@ -137,12 +146,44 @@ class DQNFamilyAgent:
                 "map_channels": int(layout.map_channels),
                 "map_size": int(layout.map_size),
             }
+
+            if bool(getattr(config, "cnn_control_lstm", False)):
+                scalar_dim = int(layout.scalar_dim)
+                if scalar_dim < 12 or ((scalar_dim - 10) % 2 != 0):
+                    raise ValueError(
+                        "cnn_control_lstm requires bicycle observations with control history "
+                        "(expected scalar_dim=10+2*k, k>=1)."
+                    )
+                history_len = int((scalar_dim - 10) // 2)
+                self._net_kwargs.update(
+                    {
+                        "control_history_len": int(history_len),
+                        "control_base_scalar_dim": 10,
+                        "control_lstm_hidden_dim": int(getattr(config, "cnn_control_lstm_hidden_dim", 64)),
+                        "control_lstm_layers": int(getattr(config, "cnn_control_lstm_layers", 1)),
+                    }
+                )
         else:
             self._net_cls = MLPQNetwork
             self._net_kwargs = {}
 
-        self.q = self._net_cls(obs_dim, n_actions, hidden_dim=config.hidden_dim, hidden_layers=config.hidden_layers, **self._net_kwargs).to(self.device)
-        self.q_target = self._net_cls(obs_dim, n_actions, hidden_dim=config.hidden_dim, hidden_layers=config.hidden_layers, **self._net_kwargs).to(self.device)
+        dueling = bool(getattr(config, "dueling", False))
+        self.q = self._net_cls(
+            obs_dim,
+            n_actions,
+            hidden_dim=config.hidden_dim,
+            hidden_layers=config.hidden_layers,
+            dueling=dueling,
+            **self._net_kwargs,
+        ).to(self.device)
+        self.q_target = self._net_cls(
+            obs_dim,
+            n_actions,
+            hidden_dim=config.hidden_dim,
+            hidden_layers=config.hidden_layers,
+            dueling=dueling,
+            **self._net_kwargs,
+        ).to(self.device)
         self.q_target.load_state_dict(self.q.state_dict())
         self.q_target.eval()
 
@@ -208,10 +249,26 @@ class DQNFamilyAgent:
         hidden_dim: int,
         hidden_layers: int,
         net_kwargs: dict[str, object] | None = None,
+        dueling: bool | None = None,
     ) -> None:
         net_kwargs = {} if net_kwargs is None else dict(net_kwargs)
-        self.q = net_cls(self._obs_dim, self._n_actions, hidden_dim=hidden_dim, hidden_layers=hidden_layers, **net_kwargs).to(self.device)
-        self.q_target = net_cls(self._obs_dim, self._n_actions, hidden_dim=hidden_dim, hidden_layers=hidden_layers, **net_kwargs).to(self.device)
+        duel = bool(getattr(self.config, "dueling", False)) if dueling is None else bool(dueling)
+        self.q = net_cls(
+            self._obs_dim,
+            self._n_actions,
+            hidden_dim=hidden_dim,
+            hidden_layers=hidden_layers,
+            dueling=duel,
+            **net_kwargs,
+        ).to(self.device)
+        self.q_target = net_cls(
+            self._obs_dim,
+            self._n_actions,
+            hidden_dim=hidden_dim,
+            hidden_layers=hidden_layers,
+            dueling=duel,
+            **net_kwargs,
+        ).to(self.device)
         self.q_target.load_state_dict(self.q.state_dict())
         self.q_target.eval()
         aux_lambda = float(getattr(self.config, "aux_admissibility_lambda", 0.0))
@@ -511,30 +568,56 @@ class DQNFamilyAgent:
 
         q_all = self.q(obs)
         q_values = q_all.gather(1, actions.view(-1, 1)).squeeze(1)
+        m_enabled = bool(getattr(self.config, "munchausen", False))
+        m_tau = float(getattr(self.config, "munchausen_tau", 0.03))
+        m_alpha = float(getattr(self.config, "munchausen_alpha", 0.9))
+        m_clip_min = float(getattr(self.config, "munchausen_log_policy_clip_min", -1.0))
+        use_munchausen = bool(m_enabled and m_tau > 0.0 and m_alpha > 0.0)
+        munchausen_term = torch.zeros_like(q_values)
+        if use_munchausen:
+            with torch.no_grad():
+                # Use target-net logits for a stable log-policy bonus term.
+                q_curr_target = self.q_target(obs)
+                log_pi = F.log_softmax(q_curr_target / float(m_tau), dim=1)
+                log_pi_a = log_pi.gather(1, actions.view(-1, 1)).squeeze(1)
+                scaled_log_pi_a = float(m_tau) * log_pi_a
+                munchausen_term = float(m_alpha) * torch.clamp(
+                    scaled_log_pi_a,
+                    min=float(m_clip_min),
+                    max=0.0,
+                )
+
+        def next_q_value(next_obs: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+            mask_bool = mask.to(torch.bool)
+            if use_munchausen:
+                q_next_target = self.q_target(next_obs)
+                q_next_target = q_next_target.masked_fill(~mask_bool, torch.finfo(q_next_target.dtype).min)
+                soft_next = float(m_tau) * torch.logsumexp(q_next_target / float(m_tau), dim=1)
+                return torch.where(torch.isfinite(soft_next), soft_next, torch.zeros_like(soft_next))
+
+            if self.base_algo == "ddqn":
+                q_next_online = self.q(next_obs)
+                q_next_online = q_next_online.masked_fill(~mask_bool, torch.finfo(q_next_online.dtype).min)
+                next_actions = torch.argmax(q_next_online, dim=1, keepdim=True)
+
+                q_next_target = self.q_target(next_obs)
+                q_next_target = q_next_target.masked_fill(~mask_bool, torch.finfo(q_next_target.dtype).min)
+                nq = q_next_target.gather(1, next_actions).squeeze(1)
+            else:
+                q_next_target = self.q_target(next_obs)
+                q_next_target = q_next_target.masked_fill(~mask_bool, torch.finfo(q_next_target.dtype).min)
+                nq = q_next_target.max(dim=1).values
+            return torch.where(torch.isfinite(nq), nq, torch.zeros_like(nq))
 
         if mode == "legacy":
             # Legacy implementation: n-step TD target only (+ optional demo losses).
             with torch.no_grad():
-                mask = next_action_masks_n.to(torch.bool)
-                if self.base_algo == "ddqn":
-                    q_next_online = self.q(next_obs_n)
-                    q_next_online = q_next_online.masked_fill(~mask, torch.finfo(q_next_online.dtype).min)
-                    next_actions = torch.argmax(q_next_online, dim=1, keepdim=True)
-
-                    q_next_target = self.q_target(next_obs_n)
-                    q_next_target = q_next_target.masked_fill(~mask, torch.finfo(q_next_target.dtype).min)
-                    next_q = q_next_target.gather(1, next_actions).squeeze(1)
-                else:
-                    q_next_target = self.q_target(next_obs_n)
-                    q_next_target = q_next_target.masked_fill(~mask, torch.finfo(q_next_target.dtype).min)
-                    next_q = q_next_target.max(dim=1).values
-
-                next_q = torch.where(torch.isfinite(next_q), next_q, torch.zeros_like(next_q))
+                next_q = next_q_value(next_obs_n, next_action_masks_n)
                 gamma = float(self.config.gamma)
                 gamma_n = torch.pow(
                     torch.tensor(gamma, device=self.device, dtype=torch.float32), n_steps_n.to(torch.float32)
                 )
-                target = rewards_n + (1.0 - dones_n) * (gamma_n * next_q)
+                target = rewards_n + munchausen_term + (1.0 - dones_n) * (gamma_n * next_q)
 
             losses = self.loss_fn(q_values, target)
             td_loss = losses.mean()
@@ -594,6 +677,8 @@ class DQNFamilyAgent:
                 "margin_loss": float(margin_loss.item()),
                 "ce_loss": float(ce_loss.item()),
                 "aux_adm_loss": float(aux_adm_loss.item()),
+                "munchausen_term_mean": float(munchausen_term.mean().item()),
+                "munchausen_enabled": float(1.0 if use_munchausen else 0.0),
             }
 
         # Strict DQfD-style update (PER + 1-step TD + n-step TD + margin + L2; no CE).
@@ -602,29 +687,14 @@ class DQNFamilyAgent:
             maskn = next_action_masks_n.to(torch.bool)
             gamma = float(self.config.gamma)
 
-            def next_q_value(next_obs: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-                if self.base_algo == "ddqn":
-                    q_next_online = self.q(next_obs)
-                    q_next_online = q_next_online.masked_fill(~mask, torch.finfo(q_next_online.dtype).min)
-                    next_actions = torch.argmax(q_next_online, dim=1, keepdim=True)
-
-                    q_next_target = self.q_target(next_obs)
-                    q_next_target = q_next_target.masked_fill(~mask, torch.finfo(q_next_target.dtype).min)
-                    nq = q_next_target.gather(1, next_actions).squeeze(1)
-                else:
-                    q_next_target = self.q_target(next_obs)
-                    q_next_target = q_next_target.masked_fill(~mask, torch.finfo(q_next_target.dtype).min)
-                    nq = q_next_target.max(dim=1).values
-                return torch.where(torch.isfinite(nq), nq, torch.zeros_like(nq))
-
             next_q1 = next_q_value(next_obs_1, mask1)
-            target1 = rewards_1 + (1.0 - dones_1) * (float(gamma) * next_q1)
+            target1 = rewards_1 + munchausen_term + (1.0 - dones_1) * (float(gamma) * next_q1)
 
             next_qn = next_q_value(next_obs_n, maskn)
             gamma_n = torch.pow(
                 torch.tensor(gamma, device=self.device, dtype=torch.float32), n_steps_n.to(torch.float32)
             )
-            targetn = rewards_n + (1.0 - dones_n) * (gamma_n * next_qn)
+            targetn = rewards_n + munchausen_term + (1.0 - dones_n) * (gamma_n * next_qn)
 
         # TD losses (importance-sampled).
         is_w = weights.to(torch.float32).clamp_min(0.0)
@@ -702,6 +772,8 @@ class DQNFamilyAgent:
             "margin_loss": float(margin_loss.item()),
             "l2_loss": float(l2_loss.item()),
             "aux_adm_loss": float(aux_adm_loss.item()),
+            "munchausen_term_mean": float(munchausen_term.mean().item()),
+            "munchausen_enabled": float(1.0 if use_munchausen else 0.0),
             "per_beta": float(self._per_beta()),
             "is_w_mean": float(is_w.mean().item()),
         }
@@ -760,14 +832,64 @@ class DQNFamilyAgent:
         self._net_kwargs = dict(net_kwargs)
 
         cfg = payload.get("config") or {}
+        cfg_dueling = bool(cfg.get("dueling", getattr(self.config, "dueling", False)))
+        if bool(getattr(self.config, "dueling", False)) != bool(cfg_dueling):
+            self.config = replace(self.config, dueling=bool(cfg_dueling))
         hidden_dim = int(cfg.get("hidden_dim", self.config.hidden_dim))
         hidden_layers = int(cfg.get("hidden_layers", self.config.hidden_layers))
+
+        def _upgrade_legacy_cnn_head_state_dict(sd: object) -> object:
+            """Map legacy CNN checkpoint keys (`head.*`) to current split head layout.
+
+            Older checkpoints stored both backbone layers and the final Q projection in
+            a single `head` sequential module. Current `CNNQNetwork` stores these as
+            `head_backbone` + `q_head`.
+            """
+            if self.arch != "cnn" or not isinstance(sd, dict):
+                return sd
+            if "q_head.weight" in sd:
+                return sd
+            if "head.0.weight" not in sd:
+                return sd
+
+            out_layer_idx = 2 * max(int(hidden_layers), 1)
+            remapped: dict[str, torch.Tensor] = {}
+            changed = False
+            for key, value in sd.items():
+                new_key = key
+                if key.startswith("head."):
+                    parts = key.split(".")
+                    if len(parts) >= 3:
+                        try:
+                            layer_idx = int(parts[1])
+                        except ValueError:
+                            layer_idx = -1
+                        if layer_idx >= 0 and layer_idx % 2 == 0:
+                            suffix = ".".join(parts[2:])
+                            if layer_idx == out_layer_idx:
+                                new_key = f"q_head.{suffix}"
+                            else:
+                                new_key = f"head_backbone.{layer_idx}.{suffix}"
+                            changed = True
+                remapped[new_key] = value
+            if changed:
+                return remapped
+            return sd
+
+        q_sd = _upgrade_legacy_cnn_head_state_dict(q_sd)
+        q_target_sd = _upgrade_legacy_cnn_head_state_dict(q_target_sd)
 
         # Architecture can change across experiments (hidden_dim/layers). Rebuild when shapes mismatch.
         try:
             self.q.load_state_dict(q_sd, strict=True)
         except RuntimeError:
-            self._rebuild_networks(net_cls, hidden_dim=hidden_dim, hidden_layers=hidden_layers, net_kwargs=net_kwargs)
+            self._rebuild_networks(
+                net_cls,
+                hidden_dim=hidden_dim,
+                hidden_layers=hidden_layers,
+                net_kwargs=net_kwargs,
+                dueling=bool(cfg_dueling),
+            )
 
         self.q.load_state_dict(q_sd, strict=True)
         if q_target_sd:
@@ -782,8 +904,11 @@ class DQNFamilyAgent:
         if isinstance(aux_adm_sd, dict):
             if self.aux_adm_head is None:
                 self.aux_adm_head = nn.Linear(int(self._n_actions), int(self._n_actions)).to(self.device)
+            head = self.aux_adm_head
+            if head is None:
+                raise RuntimeError("Failed to initialize admissibility head during checkpoint load")
             try:
-                self.aux_adm_head.load_state_dict(aux_adm_sd, strict=True)
+                head.load_state_dict(aux_adm_sd, strict=True)
             except RuntimeError:
                 self.aux_adm_head = None
 

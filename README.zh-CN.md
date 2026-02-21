@@ -90,6 +90,369 @@ conda run -n ros2py310 python train.py --profile v6p5_cuda_pref --device cuda
 conda run -n ros2py310 python infer.py --profile v6p5_cuda_pref --device cuda
 ```
 
+硬核时序 smoke（多步控制历史观测，不挑样本）：
+
+```bash
+conda run -n ros2py310 python train.py --profile repro_20260219_hardcore_cnn_ddqn_smoke_v5_lstm_stable
+conda run -n ros2py310 python infer.py --profile repro_20260219_hardcore_cnn_ddqn_smoke_v5_lstm_stable
+```
+
+### SSH 优先实验记录（`ubuntu-zzh`，2026-02-20）
+
+- 远端自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+- 远端迭代 0（原始 `v6p3_temporal_v1`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260219_hardcore_cnn_ddqn_smoke_v6p3_temporal_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260219_hardcore_cnn_ddqn_smoke_v6p3_temporal_v1 --models runs/hardcore_smoke_v6p3_temporal_v1/train_20260220_113810/models"'`
+- 远端迭代 1（单变量改动：`forest_reward_k_jerk_delta_dot: 0.08 -> 0.04`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260219_hardcore_cnn_ddqn_smoke_v6p3_temporal_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260219_hardcore_cnn_ddqn_smoke_v6p3_temporal_v1 --models runs/hardcore_smoke_v6p3_temporal_v1/train_20260220_114744/models"'`
+- 已同步回本地目录：
+  - `runs/hardcore_smoke_v6p3_temporal_v1/train_20260220_113810`
+  - `runs/hardcore_smoke_v6p3_temporal_v1/train_20260220_114744`
+- KPI（均值）路径：
+  - 迭代0：`runs/hardcore_smoke_v6p3_temporal_v1/train_20260220_113810/infer/20260220_114613/table2_kpis_mean_raw.csv`
+  - 迭代1：`runs/hardcore_smoke_v6p3_temporal_v1/train_20260220_114744/infer/20260220_115546/table2_kpis_mean_raw.csv`
+- 门槛差值（`CNN-DDQN - Hybrid A*-MPC`）：
+  - 迭代0：short `ΔSR=-0.333, ΔLen=+4.4328, ΔTime=+1.8833`；long `ΔSR=-0.333, ΔLen=+16.5331, ΔTime=+11.9583`
+  - 迭代1：short `ΔSR=-0.667, ΔLen=+20.2909, ΔTime=+12.1833`；long `ΔSR=-0.333, ΔLen=+26.3401, ΔTime=+15.9833`
+  - 结论：两轮 short/long 三条门槛均未通过，且迭代1进一步退化。
+- 远端迭代2（单变量：`dueling false -> true`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_dueling_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_dueling_v1 --models runs/hardcore_smoke_v6p3_temporal_dueling_v1/train_20260220_125501/models"'`
+- 远端迭代3（单变量：`aux_admissibility_lambda 0.0 -> 0.1`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_v1 --models runs/hardcore_smoke_v6p3_temporal_auxadm_v1/train_20260220_131124/models"'`
+- 远端迭代4（继承 iter3 profile + argv 覆盖 `forest_reward_k_t 0.14 -> 0.20`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_v1 --forest-reward-k-t 0.20 --out hardcore_smoke_v6p3_temporal_auxadm_kt020_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_v1 --models runs/hardcore_smoke_v6p3_temporal_auxadm_kt020_v1/train_20260220_132246/models --out hardcore_smoke_v6p3_temporal_auxadm_kt020_v1_eval"'`
+- 远端迭代5（单变量：`cnn_control_lstm false -> true`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_lstm_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_lstm_v1 --models runs/hardcore_smoke_v6p3_temporal_auxadm_lstm_v1/train_20260220_140835/models --out hardcore_smoke_v6p3_temporal_auxadm_lstm_v1_eval"'`
+- 新增已同步目录：
+  - `runs/hardcore_smoke_v6p3_temporal_dueling_v1/train_20260220_125501`
+  - `runs/hardcore_smoke_v6p3_temporal_dueling_v1_eval/20260220_130449`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_v1/train_20260220_131124`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_kt020_v1/train_20260220_132246`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_kt020_v1_eval/20260220_133012`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_lstm_v1/train_20260220_140835`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_lstm_v1_eval/20260220_141643`
+- run.json 路径：
+  - iter2 train：`runs/hardcore_smoke_v6p3_temporal_dueling_v1/train_20260220_125501/configs/run.json`
+  - iter2 infer：`runs/hardcore_smoke_v6p3_temporal_dueling_v1_eval/20260220_130449/configs/run.json`
+  - iter3 train：`runs/hardcore_smoke_v6p3_temporal_auxadm_v1/train_20260220_131124/configs/run.json`
+  - iter3 infer：`runs/hardcore_smoke_v6p3_temporal_auxadm_v1/train_20260220_131124/infer/20260220_131928/configs/run.json`
+  - iter4 train：`runs/hardcore_smoke_v6p3_temporal_auxadm_kt020_v1/train_20260220_132246/configs/run.json`
+  - iter4 infer：`runs/hardcore_smoke_v6p3_temporal_auxadm_kt020_v1_eval/20260220_133012/configs/run.json`
+  - iter5 train：`runs/hardcore_smoke_v6p3_temporal_auxadm_lstm_v1/train_20260220_140835/configs/run.json`
+  - iter5 infer：`runs/hardcore_smoke_v6p3_temporal_auxadm_lstm_v1_eval/20260220_141643/configs/run.json`
+- 新增 KPI（均值）：
+  - iter2：`runs/hardcore_smoke_v6p3_temporal_dueling_v1_eval/20260220_130449/table2_kpis_mean_raw.csv`
+  - iter3：`runs/hardcore_smoke_v6p3_temporal_auxadm_v1/train_20260220_131124/infer/20260220_131928/table2_kpis_mean_raw.csv`
+  - iter4：`runs/hardcore_smoke_v6p3_temporal_auxadm_kt020_v1_eval/20260220_133012/table2_kpis_mean_raw.csv`
+  - iter5：`runs/hardcore_smoke_v6p3_temporal_auxadm_lstm_v1_eval/20260220_141643/table2_kpis_mean_raw.csv`
+- 新增门槛差值（`CNN-DDQN - Hybrid A*-MPC`）：
+  - iter2（short/mid/long）：`ΔSR=-0.200/-0.600/-0.400`，`ΔLen=-0.1107/+11.0572/+13.5322`，`ΔTime=+1.9875/+10.7050/+19.5300`
+  - iter3（short/mid/long）：`ΔSR=-0.200/+0.000/+0.000`，`ΔLen=+5.4263/+9.5675/+17.4513`，`ΔTime=+3.5500/+6.9900/+12.0300`
+  - iter4（short/mid/long）：`ΔSR=-0.400/-0.200/+0.000`，`ΔLen=+3.1446/+12.1114/+21.4181`，`ΔTime=+2.4667/+7.5925/+11.7500`
+  - iter5（short/mid/long）：`ΔSR=-0.200/-0.600/+0.000`，`ΔLen=+6.8288/+23.7504/+28.1549`，`ΔTime=+6.9750/+11.9300/+16.4400`
+  - 结论：iter2/iter3/iter4/iter5 均未满足三条门槛，全部 `drop`。
+- 远端迭代6（固定 `goal_tolerance_m=1.0` 复评 `kdelta17`）：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile v6p2p1 --models runs/hardcore_smoke_v6p2p1_kdelta17_v1/train_20260220_153753/models --out hardcore_smoke_v6p2p1_kdelta17_v1_eval_gtol1"'`
+- 远端迭代7（固定 `goal_tolerance_m=1.0` 复评 `kjerkdot002`）：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile v6p2p1 --models runs/hardcore_smoke_v6p2p1_kjerkdot002_v1/train_20260220_154501/models --out hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_gtol1"'`
+- 远端迭代8（单变量：`demo_lambda: 8.0 -> 10.0`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile v6p2p1 --demo-lambda 10.0 --out hardcore_smoke_v6p2p1_demolambda10_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile v6p2p1 --models runs/hardcore_smoke_v6p2p1_demolambda10_v1/train_20260220_172633/models --out hardcore_smoke_v6p2p1_demolambda10_v1_eval"'`
+- 远端迭代9（单变量：`per_boost_stuck: 0.0 -> 0.25`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_perstuck025_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_perstuck025_v1 --models runs/hardcore_smoke_v6p3_temporal_auxadm_perstuck025_v1/train_20260220_174923/models"'`
+- 远端迭代10（单变量：`forest_reward_k_kappa: 0.20 -> 0.35`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_kkappa035_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_kkappa035_v1 --models runs/hardcore_smoke_v6p3_temporal_auxadm_kkappa035_v1/train_20260220_182240/models"'`
+- 远端迭代11（单变量：`forest_expert_exploration: false -> true`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_expertmix_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_expertmix_v1 --models runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_v1/train_20260220_183652/models"'`
+- 远端迭代12（单变量：`forest_expert_prob_start: 0.70 -> 0.90`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_expertmix_pstart090_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_expertmix_pstart090_v1 --models runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_pstart090_v1/train_20260220_184708/models"'`
+- 远端迭代13（单变量：`forest_demo_pretrain_early_stop_sr: 0.50 -> 0.95`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_expertmix_pstart090_pretrain95_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_expertmix_pstart090_pretrain95_v1 --models runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_pstart090_pretrain95_v1/train_20260220_185726/models"'`
+- 远端迭代14（以 iter7 为锚点单变量：`forest_reward_k_delta: 1.5 -> 1.6`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_kdelta16_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_kdelta16_v1 --models runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta16_v1/train_20260220_191756/models"'`
+- 远端迭代15（以 iter7 为锚点单变量，仅推理：`forest_min_progress_m: 0.01 -> 0.0`）
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_infer_kjerkdot002_minprog0_v1"'`
+- 远端迭代16（以 iter7 为锚点单变量：`per_beta_steps: 0 -> 18000`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_perbeta18000_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_perbeta18000_v1 --models runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta18000_v1/train_20260220_195042/models"'`
+- 远端迭代17（以 iter7 为锚点单变量：`per_eps_demo: 3.0 -> 2.0`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_perepsdemo2_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_perepsdemo2_v1 --models runs/hardcore_smoke_v6p2p1_kjerkdot002_perepsdemo2_v1/train_20260220_200901/models"'`
+- 远端迭代18（以 iter7 为锚点单变量：`per_alpha: 0.4 -> 0.3`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_peralpha030_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_peralpha030_v1 --models runs/hardcore_smoke_v6p2p1_kjerkdot002_peralpha030_v1/train_20260220_202359/models"'`
+- 远端迭代19（以 iter7 为锚点单变量：`demo_lambda: 8.0 -> 6.0`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_demolambda6_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_demolambda6_v1 --models runs/hardcore_smoke_v6p2p1_kjerkdot002_demolambda6_v1/train_20260220_205159/models --out hardcore_smoke_v6p2p1_kjerkdot002_demolambda6_v1_eval"'`
+- 远端迭代20（以 iter7 为锚点单变量：`n_step: 0 -> 3`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_nstep3_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_nstep3_v1 --models runs/hardcore_smoke_v6p2p1_kjerkdot002_nstep3_v1/train_20260220_211229/models --out hardcore_smoke_v6p2p1_kjerkdot002_nstep3_v1_eval"'`
+- 远端迭代22（以 iter7 为锚点单变量，仅推理：`forest_min_progress_m: 0.01 -> 0.005`）
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_infer_kjerkdot002_minprog0005_v1"'`
+- 远端迭代24（以 iter7 为锚点单变量：`forest_reward_k_delta: 1.5 -> 1.4`）
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_kdelta16_v1 --forest-reward-k-delta 1.4 --out hardcore_smoke_v6p2p1_kjerkdot002_kdelta14_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_kdelta16_v1 --models runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta14_v1/train_20260220_225403/models --out hardcore_smoke_v6p2p1_kjerkdot002_kdelta14_v1_eval"'`
+- 远端迭代25（以 `...stopspeed020_v1` 为锚点单变量，仅推理：`goal_stop_speed_m_s: 0.20 -> 0.25`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_v1"'`
+- 远端迭代26（以 iter25 为锚点单变量，仅推理：`forest_min_od_m: 0.02 -> 0.0005`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod0005_v1"'`
+- 远端迭代27（以 iter25 为锚点单变量，仅推理：`goal_tolerance_m: 2.5 -> 3.0`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_v6p2p1_infer_minprog_neg005_goaltol30_h40_stopspeed025_v1"'`
+- 远端迭代28（以 iter25 为锚点单变量，仅推理：`goal_stop_delta_deg: 3.0 -> 2.0`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_stop2_v1"'`
+- 远端迭代29（以 iter25 为锚点单变量，仅推理：`goal_stop_speed_m_s: 0.25 -> 0.30`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed030_v1"'`
+- 远端迭代30（以 iter25 为锚点单变量，仅推理：`forest_min_od_m: 0.02 -> 0.001`）
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod001_v1 --models runs/v6p2p1/train_20260218_193400/models"'`
+- 远端迭代31（以 iter25 为锚点单变量，仅推理：`forest_min_od_m: 0.02 -> 0.005`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod005_v1 --models runs/v6p2p1/train_20260218_193400/models"'`
+- 远端迭代32（以 iter25 为锚点单变量，仅推理：`forest_min_progress_m: -0.05 -> -0.03`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_v1 --models runs/v6p2p1/train_20260218_193400/models"'`
+- 远端迭代33（以 iter32 为锚点单变量，仅推理：`forest_min_od_m: 0.02 -> 0.03`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod003_v1 --models runs/v6p2p1/train_20260218_193400/models"'`
+- 远端迭代34（以 iter32 为锚点单变量，仅推理：`forest_min_od_m: 0.02 -> 0.025`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0025_v1 --models runs/v6p2p1/train_20260218_193400/models"'`
+- 远端迭代35（以 iter34 为锚点单变量，仅推理：`forest_min_od_m: 0.025 -> 0.019`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0019_v1 --models runs/v6p2p1/train_20260218_193400/models"'`
+- 远端迭代36（以 iter35 为锚点单变量，仅推理：`forest_min_od_m: 0.019 -> 0.021`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0021_v1 --models runs/v6p2p1/train_20260218_193400/models"'`
+- 远端迭代37（以 iter36 为锚点单变量，仅推理：`goal_stop_speed_m_s: 0.25 -> 0.30`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed030_minod0021_v1 --models runs/v6p2p1/train_20260218_193400/models"'`
+- 远端迭代38（以 iter36 为锚点单变量，仅推理：`forest_min_progress_m: -0.03 -> -0.02`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_v6p2p1_infer_minprog_neg002_goaltol25_h40_stopspeed025_minod0021_v1 --models runs/v6p2p1/train_20260218_193400/models"'`
+- 远端迭代39（以 iter38 为锚点单变量，仅推理：`goal_tolerance_m: 2.5 -> 1.0`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_v6p2p1_infer_minprog_neg002_goaltol10_h40_stopspeed025_minod0021_v1 --models runs/v6p2p1/train_20260218_193400/models"'`
+- 远端迭代40（以 iter38 为锚点单变量，仅推理：`forest_min_progress_m: -0.02 -> -0.04`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_v1 --models runs/v6p2p1/train_20260218_193400/models"'`
+- 远端迭代41（单模块 smoke：启用 `Munchausen-DQN`，train+infer）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_munchausen_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_munchausen_v1 --models runs/hardcore_smoke_v6p3_munchausen_v1/train_20260221_115656/models --out hardcore_smoke_v6p3_munchausen_v1_eval"'`
+- 远端迭代42（单模块 smoke：`cnn-ddqn -> cnn-pddqn`，保留 `Munchausen-DQN`，train+infer）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 训练：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260221_hardcore_cnn_pddqn_smoke_v6p3_munchausen_v1"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_hardcore_cnn_pddqn_smoke_v6p3_munchausen_v1 --models runs/hardcore_smoke_v6p3_pddqn_munchausen_v1/train_20260221_131911/models --out hardcore_smoke_v6p3_pddqn_munchausen_v1_eval"'`
+- 远端迭代43（以 iter40 为锚点单变量，仅推理：`goal_stop_delta_deg: 3.0 -> 4.0`）
+  - 自检：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+  - 推理：`ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_stop4_v1 --models runs/v6p2p1/train_20260218_193400/models"'`
+- 新增已同步目录：
+  - `runs/hardcore_smoke_v6p2p1_kdelta17_v1_eval_gtol1/20260220_171858`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_gtol1/20260220_172434`
+  - `runs/hardcore_smoke_v6p2p1_demolambda10_v1/train_20260220_172633`
+  - `runs/hardcore_smoke_v6p2p1_demolambda10_v1_eval/20260220_173314`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_perstuck025_v1/train_20260220_174923`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_perstuck025_v1/train_20260220_174923/infer/20260220_175801`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_kkappa035_v1/train_20260220_182240`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_kkappa035_v1/train_20260220_182240/infer/20260220_183021`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_v1/train_20260220_183652`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_v1/train_20260220_183652/infer/20260220_184328`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_pstart090_v1/train_20260220_184708`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_pstart090_v1/train_20260220_184708/infer/20260220_185348`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_pstart090_pretrain95_v1/train_20260220_185726`
+  - `runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_pstart090_pretrain95_v1/train_20260220_185726/infer/20260220_190359`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta16_v1/train_20260220_191756`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta16_v1_eval/20260220_192339`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_minprog0/20260220_194319`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta18000_v1/train_20260220_195042`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta18000_v1_eval/20260220_195639`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_perepsdemo2_v1/train_20260220_200901`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_perepsdemo2_v1_eval/20260220_201525`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_peralpha030_v1/train_20260220_202359`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_peralpha030_v1_eval/20260220_203046`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_demolambda6_v1/train_20260220_205159`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_demolambda6_v1_eval/20260220_205847`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_nstep3_v1/train_20260220_211229`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_nstep3_v1_eval/20260220_211918`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta9000_v1/train_20260220_214539`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta9000_v1_eval/20260220_215152`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_minprog0005/20260220_222008`
+  - `runs/repro_20260220_v6p2p1_infer_minprog_neg002_goaltol20_h40_stop5_v1/20260220_223417`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta14_v1/train_20260220_225403`
+  - `runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta14_v1_eval/20260220_230009`
+  - `runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_v1/20260220_233615`
+  - `runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod0005_v1/20260221_000014`
+  - `runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol30_h40_stopspeed025_v1/20260221_002946`
+  - `runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_stop2_v1/20260221_004850`
+  - `runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed030_v1/20260221_011249`
+  - `runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod001_v1/20260221_014113`
+  - `runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod005_v1/20260221_015959`
+  - `runs/repro_20260220_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_v1/20260221_021255`
+  - `runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod003_v1/20260221_023559`
+  - `runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0025_v1/20260221_030158`
+  - `runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0019_v1/20260221_032857`
+  - `runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0021_v1/20260221_034837`
+  - `runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed030_minod0021_v1/20260221_085658`
+  - `runs/repro_20260221_v6p2p1_infer_minprog_neg002_goaltol25_h40_stopspeed025_minod0021_v1/20260221_093702`
+  - `runs/repro_20260221_v6p2p1_infer_minprog_neg002_goaltol10_h40_stopspeed025_minod0021_v1/20260221_095912`
+  - `runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_v1/20260221_102613`
+  - `runs/hardcore_smoke_v6p3_munchausen_v1/train_20260221_115656`
+  - `runs/hardcore_smoke_v6p3_munchausen_v1_eval/20260221_120252`
+  - `runs/hardcore_smoke_v6p3_pddqn_munchausen_v1/train_20260221_131911`
+  - `runs/hardcore_smoke_v6p3_pddqn_munchausen_v1_eval/20260221_132523`
+  - `runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_stop4_v1/20260221_153548`
+- run.json 路径补充：
+  - iter6 infer：`runs/hardcore_smoke_v6p2p1_kdelta17_v1_eval_gtol1/20260220_171858/configs/run.json`
+  - iter7 infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_gtol1/20260220_172434/configs/run.json`
+  - iter8 train：`runs/hardcore_smoke_v6p2p1_demolambda10_v1/train_20260220_172633/configs/run.json`
+  - iter8 infer：`runs/hardcore_smoke_v6p2p1_demolambda10_v1_eval/20260220_173314/configs/run.json`
+  - iter9 train：`runs/hardcore_smoke_v6p3_temporal_auxadm_perstuck025_v1/train_20260220_174923/configs/run.json`
+  - iter9 infer：`runs/hardcore_smoke_v6p3_temporal_auxadm_perstuck025_v1/train_20260220_174923/infer/20260220_175801/configs/run.json`
+  - iter10 train：`runs/hardcore_smoke_v6p3_temporal_auxadm_kkappa035_v1/train_20260220_182240/configs/run.json`
+  - iter10 infer：`runs/hardcore_smoke_v6p3_temporal_auxadm_kkappa035_v1/train_20260220_182240/infer/20260220_183021/configs/run.json`
+  - iter11 train：`runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_v1/train_20260220_183652/configs/run.json`
+  - iter11 infer：`runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_v1/train_20260220_183652/infer/20260220_184328/configs/run.json`
+  - iter12 train：`runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_pstart090_v1/train_20260220_184708/configs/run.json`
+  - iter12 infer：`runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_pstart090_v1/train_20260220_184708/infer/20260220_185348/configs/run.json`
+  - iter13 train：`runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_pstart090_pretrain95_v1/train_20260220_185726/configs/run.json`
+  - iter13 infer：`runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_pstart090_pretrain95_v1/train_20260220_185726/infer/20260220_190359/configs/run.json`
+  - iter14 train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta16_v1/train_20260220_191756/configs/run.json`
+  - iter14 infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta16_v1_eval/20260220_192339/configs/run.json`
+  - iter15 infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_minprog0/20260220_194319/configs/run.json`
+  - iter16 train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta18000_v1/train_20260220_195042/configs/run.json`
+  - iter16 infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta18000_v1_eval/20260220_195639/configs/run.json`
+  - iter17 train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perepsdemo2_v1/train_20260220_200901/configs/run.json`
+  - iter17 infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perepsdemo2_v1_eval/20260220_201525/configs/run.json`
+  - iter18 train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_peralpha030_v1/train_20260220_202359/configs/run.json`
+  - iter18 infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_peralpha030_v1_eval/20260220_203046/configs/run.json`
+  - iter19 train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_demolambda6_v1/train_20260220_205159/configs/run.json`
+  - iter19 infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_demolambda6_v1_eval/20260220_205847/configs/run.json`
+  - iter20 train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_nstep3_v1/train_20260220_211229/configs/run.json`
+  - iter20 infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_nstep3_v1_eval/20260220_211918/configs/run.json`
+  - iter21 train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta9000_v1/train_20260220_214539/configs/run.json`
+  - iter21 infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta9000_v1_eval/20260220_215152/configs/run.json`
+  - iter22 infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_minprog0005/20260220_222008/configs/run.json`
+  - iter23 infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg002_goaltol20_h40_stop5_v1/20260220_223417/configs/run.json`
+  - iter24 train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta14_v1/train_20260220_225403/configs/run.json`
+  - iter24 infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta14_v1_eval/20260220_230009/configs/run.json`
+  - iter25 infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_v1/20260220_233615/configs/run.json`
+  - iter26 infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod0005_v1/20260221_000014/configs/run.json`
+  - iter27 infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol30_h40_stopspeed025_v1/20260221_002946/configs/run.json`
+  - iter28 infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_stop2_v1/20260221_004850/configs/run.json`
+  - iter29 infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed030_v1/20260221_011249/configs/run.json`
+  - iter30 infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod001_v1/20260221_014113/configs/run.json`
+  - iter31 infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod005_v1/20260221_015959/configs/run.json`
+  - iter32 infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_v1/20260221_021255/configs/run.json`
+  - iter33 infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod003_v1/20260221_023559/configs/run.json`
+  - iter34 infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0025_v1/20260221_030158/configs/run.json`
+  - iter35 infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0019_v1/20260221_032857/configs/run.json`
+  - iter36 infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0021_v1/20260221_034837/configs/run.json`
+  - iter37 infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed030_minod0021_v1/20260221_085658/configs/run.json`
+  - iter38 infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg002_goaltol25_h40_stopspeed025_minod0021_v1/20260221_093702/configs/run.json`
+  - iter39 infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg002_goaltol10_h40_stopspeed025_minod0021_v1/20260221_095912/configs/run.json`
+  - iter40 infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_v1/20260221_102613/configs/run.json`
+- iter41 train：`runs/hardcore_smoke_v6p3_munchausen_v1/train_20260221_115656/configs/run.json`
+- iter41 infer：`runs/hardcore_smoke_v6p3_munchausen_v1_eval/20260221_120252/configs/run.json`
+- iter42 train：`runs/hardcore_smoke_v6p3_pddqn_munchausen_v1/train_20260221_131911/configs/run.json`
+- iter42 infer：`runs/hardcore_smoke_v6p3_pddqn_munchausen_v1_eval/20260221_132523/configs/run.json`
+- iter43 infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_stop4_v1/20260221_153548/configs/run.json`
+- iter44 infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151/configs/run.json`
+- 新增 KPI（均值）补充：
+  - iter6：`runs/hardcore_smoke_v6p2p1_kdelta17_v1_eval_gtol1/20260220_171858/table2_kpis_mean_raw.csv`
+  - iter7：`runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_gtol1/20260220_172434/table2_kpis_mean_raw.csv`
+  - iter8：`runs/hardcore_smoke_v6p2p1_demolambda10_v1_eval/20260220_173314/table2_kpis_mean_raw.csv`
+  - iter9：`runs/hardcore_smoke_v6p3_temporal_auxadm_perstuck025_v1/train_20260220_174923/infer/20260220_175801/table2_kpis_mean_raw.csv`
+  - iter10：`runs/hardcore_smoke_v6p3_temporal_auxadm_kkappa035_v1/train_20260220_182240/infer/20260220_183021/table2_kpis_mean_raw.csv`
+  - iter11：`runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_v1/train_20260220_183652/infer/20260220_184328/table2_kpis_mean_raw.csv`
+  - iter12：`runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_pstart090_v1/train_20260220_184708/infer/20260220_185348/table2_kpis_mean_raw.csv`
+  - iter13：`runs/hardcore_smoke_v6p3_temporal_auxadm_expertmix_pstart090_pretrain95_v1/train_20260220_185726/infer/20260220_190359/table2_kpis_mean_raw.csv`
+  - iter14：`runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta16_v1_eval/20260220_192339/table2_kpis_mean_raw.csv`
+  - iter15：`runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_minprog0/20260220_194319/table2_kpis_mean_raw.csv`
+  - iter16：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta18000_v1_eval/20260220_195639/table2_kpis_mean_raw.csv`
+  - iter17：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perepsdemo2_v1_eval/20260220_201525/table2_kpis_mean_raw.csv`
+  - iter18：`runs/hardcore_smoke_v6p2p1_kjerkdot002_peralpha030_v1_eval/20260220_203046/table2_kpis_mean_raw.csv`
+  - iter19：`runs/hardcore_smoke_v6p2p1_kjerkdot002_demolambda6_v1_eval/20260220_205847/table2_kpis_mean_raw.csv`
+  - iter20：`runs/hardcore_smoke_v6p2p1_kjerkdot002_nstep3_v1_eval/20260220_211918/table2_kpis_mean_raw.csv`
+  - iter21：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta9000_v1_eval/20260220_215152/table2_kpis_mean_raw.csv`
+  - iter22：`runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_minprog0005/20260220_222008/table2_kpis_mean_raw.csv`
+  - iter23：`runs/repro_20260220_v6p2p1_infer_minprog_neg002_goaltol20_h40_stop5_v1/20260220_223417/table2_kpis_mean_raw.csv`
+  - iter24：`runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta14_v1_eval/20260220_230009/table2_kpis_mean_raw.csv`
+  - iter25：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_v1/20260220_233615/table2_kpis_mean_raw.csv`
+  - iter26：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod0005_v1/20260221_000014/table2_kpis_mean_raw.csv`
+  - iter27：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol30_h40_stopspeed025_v1/20260221_002946/table2_kpis_mean_raw.csv`
+  - iter28：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_stop2_v1/20260221_004850/table2_kpis_mean_raw.csv`
+  - iter29：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed030_v1/20260221_011249/table2_kpis_mean_raw.csv`
+  - iter30：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod001_v1/20260221_014113/table2_kpis_mean_raw.csv`
+  - iter31：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod005_v1/20260221_015959/table2_kpis_mean_raw.csv`
+  - iter32：`runs/repro_20260220_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_v1/20260221_021255/table2_kpis_mean_raw.csv`
+  - iter33：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod003_v1/20260221_023559/table2_kpis_mean_raw.csv`
+  - iter34：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0025_v1/20260221_030158/table2_kpis_mean_raw.csv`
+  - iter35：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0019_v1/20260221_032857/table2_kpis_mean_raw.csv`
+  - iter36：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0021_v1/20260221_034837/table2_kpis_mean_raw.csv`
+  - iter37：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed030_minod0021_v1/20260221_085658/table2_kpis_mean_raw.csv`
+  - iter38：`runs/repro_20260221_v6p2p1_infer_minprog_neg002_goaltol25_h40_stopspeed025_minod0021_v1/20260221_093702/table2_kpis_mean_raw.csv`
+  - iter39：`runs/repro_20260221_v6p2p1_infer_minprog_neg002_goaltol10_h40_stopspeed025_minod0021_v1/20260221_095912/table2_kpis_mean_raw.csv`
+- iter40：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_v1/20260221_102613/table2_kpis_mean_raw.csv`
+- iter41：`runs/hardcore_smoke_v6p3_munchausen_v1_eval/20260221_120252/table2_kpis_mean_raw.csv`
+- iter42：`runs/hardcore_smoke_v6p3_pddqn_munchausen_v1_eval/20260221_132523/table2_kpis_mean_raw.csv`
+- iter43：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_stop4_v1/20260221_153548/table2_kpis_mean_raw.csv`
+- iter44：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151/table2_kpis_mean_raw.csv`
+- 新增门槛差值补充（`CNN-DDQN - Hybrid A*-MPC`）：
+  - iter6（short/mid/long）：`ΔSR=+0.000/-0.400/+0.000`，`ΔLen=+0.2733/-0.9139/+0.9742`，`ΔTime=+2.4900/+0.2633/+1.3700`，`ΔCurv=+0.085693/+0.046367/+0.100965`
+  - iter7（short/mid/long）：`ΔSR=-0.200/+0.000/+0.000`，`ΔLen=-1.2912/+1.6558/+0.8634`，`ΔTime=-0.2000/+2.0600/+1.0700`，`ΔCurv=-0.001931/+0.044993/+0.069156`
+  - iter8（short/mid/long）：`ΔSR=-0.200/-0.400/-0.200`，`ΔLen=+14.2185/+0.4817/+4.2839`，`ΔTime=+17.3000/+0.7800/+7.4800`，`ΔCurv=+0.058761/+0.037373/+0.147371`
+  - iter9（short/mid/long）：`ΔSR=-0.400/-0.600/-0.200`，`ΔLen=+7.6033/+9.6855/+21.9580`，`ΔTime=+5.2500/+6.8050/+12.5425`，`ΔCurv=+0.113559/+0.113894/+0.178721`
+  - iter10（short/mid/long）：`ΔSR=-0.200/+0.000/-0.400`，`ΔLen=+8.1029/+16.5516/+26.4317`，`ΔTime=+7.6375/+12.4000/+20.4133`，`ΔCurv=+0.197484/+0.192980/+0.209274`
+  - iter11（short/mid/long）：`ΔSR=-0.600/-0.600/-0.400`，`ΔLen=+8.5769/+14.8181/+24.1104`，`ΔTime=+4.0250/+11.5300/+18.9467`，`ΔCurv=+0.013541/+0.066527/+0.148825`
+  - iter12（short/mid/long）：`ΔSR=+0.000/+0.000/-0.400`，`ΔLen=+9.4504/+17.0660/+22.7286`，`ΔTime=+6.6300/+14.1200/+24.0633`，`ΔCurv=+0.098877/+0.192016/+0.228503`
+  - iter13（short/mid/long）：`ΔSR=+0.000/-0.200/-0.800`，`ΔLen=+2.9500/+14.2731/+32.3369`，`ΔTime=+7.7300/+22.7300/+21.1300`，`ΔCurv=+0.283662/+0.471229/+0.217925`
+  - iter14（short/mid/long）：`ΔSR=-0.200/+0.000/-0.200`，`ΔLen=-1.0105/+0.0473/+1.8267`，`ΔTime=-0.6375/+0.2200/+1.5925`，`ΔCurv=+0.050395/+0.058223/+0.099700`
+  - iter15（short/mid/long）：`ΔSR=-0.200/+0.000/-0.200`，`ΔLen=-1.2912/+1.6601/+0.5252`，`ΔTime=-0.2000/+2.1100/+0.8300`，`ΔCurv=-0.001931/+0.049692/+0.063114`
+  - iter16（short/mid/long）：`ΔSR=-0.200/-0.200/+0.000`，`ΔLen=-1.1226/+1.3755/+1.7113`，`ΔTime=-0.6875/+4.0300/+5.4100`，`ΔCurv=+0.034446/+0.069245/+0.096009`
+  - iter17（short/mid/long）：`ΔSR=-0.200/-0.200/-0.400`，`ΔLen=-1.0835/+0.3474/+3.4743`，`ΔTime=-0.6625/+0.4675/+7.3800`，`ΔCurv=+0.022110/+0.042381/+0.123238`
+  - iter18（short/mid/long）：`ΔSR=+0.000/-0.200/+0.000`，`ΔLen=+2.2200/+3.1837/+2.0088`，`ΔTime=+8.1300/+6.6050/+1.7900`，`ΔCurv=+0.163429/+0.112781/+0.140018`
+  - iter19（short/mid/long）：`ΔSR=-0.400/-0.200/-0.400`，`ΔLen=-2.1082/-0.1574/+0.8991`，`ΔTime=-1.0833/+2.0050/+2.3133`，`ΔCurv=-0.033810/+0.053324/+0.064787`
+  - iter20（short/mid/long）：`ΔSR=-0.200/-0.400/-0.800`，`ΔLen=+3.4283/+1.8184/+2.9520`，`ΔTime=+4.6250/+3.7633/+3.8800`，`ΔCurv=+0.094259/+0.072498/+0.082539`
+  - iter21（short/mid/long）：`ΔSR=-0.400/-0.200/-0.600`，`ΔLen=-2.3091/+2.4022/+2.7409`，`ΔTime=-1.1833/+10.0050/+1.9800`，`ΔCurv=+0.011402/+0.068140/+0.127167`
+  - iter22（short/mid/long）：`ΔSR=-0.200/+0.000/-0.200`，`ΔLen=-1.2912/+1.6660/+0.6902`，`ΔTime=-0.2000/+2.0900/+0.8800`，`ΔCurv=-0.001931/+0.049762/+0.064975`
+  - iter23（short/mid/long）：`ΔSR=-0.200/+0.000/+0.000`，`ΔLen=-2.1582/-0.6153/-0.5872`，`ΔTime=-1.0375/+0.6300/+0.0800`，`ΔCurv=-0.017899/+0.070544/+0.007390`
+  - iter24（short/mid/long）：`ΔSR=+0.000/-0.200/-0.200`，`ΔLen=-1.0569/+0.3507/-0.1226`，`ΔTime=-0.3900/+0.2300/+0.5800`，`ΔCurv=+0.016018/+0.021342/+0.044549`
+  - iter25（short/mid/long）：`ΔSR=+0.000/+0.000/+0.000`，`ΔLen=-2.6342/-1.1599/-1.0481`，`ΔTime=-1.3300/+0.3000/-0.1100`，`ΔCurv=+0.020555/+0.067915/+0.008201`
+  - iter26（short/mid/long）：`ΔSR=+0.000/-0.200/-0.200`，`ΔLen=-2.5793/+0.2332/-0.7387`，`ΔTime=-1.2700/+6.6550/+0.2475`，`ΔCurv=+0.024839/+0.082897/+0.023740`
+  - iter27（short/mid/long）：`ΔSR=-0.200/+0.000/+0.000`，`ΔLen=-3.6040/-1.6124/-1.3131`，`ΔTime=-1.7750/+0.0500/-0.2700`，`ΔCurv=+0.016947/+0.068318/+0.008261`
+  - iter28（short/mid/long）：`ΔSR=+0.000/+0.000/+0.000`，`ΔLen=-2.7318/-1.1599/-1.0481`，`ΔTime=-1.6000/+0.3000/-0.1100`，`ΔCurv=+0.020961/+0.067915/+0.008201`
+  - iter29（short/mid/long）：`ΔSR=+0.000/+0.000/+0.000`，`ΔLen=-2.6339/-1.1533/-1.0513`，`ΔTime=-1.3300/+0.3300/-0.1200`，`ΔCurv=+0.020621/+0.067999/+0.008256`
+  - iter30（short/mid/long）：`ΔSR=+0.000/-0.200/+0.000`，`ΔLen=-2.5793/+0.2149/+0.4192`，`ΔTime=-1.2700/+6.6425/+1.7200`，`ΔCurv=+0.024839/+0.082388/+0.026110`
+  - iter31（short/mid/long）：`ΔSR=+0.000/+0.000/+0.000`，`ΔLen=-2.5793/-0.1306/-0.5369`，`ΔTime=-1.2700/+5.7500/+0.9900`，`ΔCurv=+0.024839/+0.107921/+0.045249`
+  - iter32（short/mid/long）：`ΔSR=+0.000/+0.000/+0.000`，`ΔLen=-2.6208/-1.1017/-0.9498`，`ΔTime=-1.3300/+0.3300/-0.1200`，`ΔCurv=+0.019560/+0.069576/+0.007490`
+  - iter33（short/mid/long）：`ΔSR=+0.000/+0.000/-0.200`，`ΔLen=-2.6040/-0.7769/-0.8771`，`ΔTime=-1.3200/+0.9700/-0.1650`，`ΔCurv=+0.018609/+0.100912/+0.012065`
+  - iter34（short/mid/long）：`ΔSR=+0.000/+0.000/-0.200`，`ΔLen=-2.6208/-0.9845/-0.5702`，`ΔTime=-1.3300/+0.7100/-0.0025`，`ΔCurv=+0.019560/+0.071521/+0.016168`
+  - iter35（short/mid/long）：`ΔSR=+0.000/+0.000/+0.000`，`ΔLen=-2.6133/-0.9376/-0.3637`，`ΔTime=-1.3200/+0.9800/+0.2000`，`ΔCurv=+0.018468/+0.068749/+0.017812`
+  - iter36（short/mid/long）：`ΔSR=+0.000/+0.000/+0.000`，`ΔLen=-2.6208/-1.1377/-0.9498`，`ΔTime=-1.3300/+0.1100/-0.1200`，`ΔCurv=+0.019560/+0.057419/+0.007490`
+  - iter37（short/mid/long）：`ΔSR=+0.000/+0.000/+0.000`，`ΔLen=-2.6186/-1.1350/-0.9509`，`ΔTime=-1.3200/+0.1200/-0.1200`，`ΔCurv=+0.019617/+0.057460/+0.007576`
+  - iter38（short/mid/long）：`ΔSR=+0.000/+0.000/+0.000`，`ΔLen=-2.6208/-1.0987/-0.9498`，`ΔTime=-1.3300/+0.1500/-0.1200`，`ΔCurv=+0.019560/+0.054722/+0.007490`
+  - iter39（short/mid/long）：`ΔSR=+0.000/+0.000/+0.000`，`ΔLen=-0.5911/+0.2831/+0.1027`，`ΔTime=+0.5700/+0.9900/+0.7300`，`ΔCurv=+0.054146/+0.052398/+0.016759`
+- iter40（short/mid/long）：`ΔSR=+0.000/+0.000/+0.000`，`ΔLen=-2.6220/-1.1718/-1.1054`，`ΔTime=-1.3300/+0.0900/-0.1400`，`ΔCurv=+0.019594/+0.057609/+0.008304`
+- iter41（short/mid/long）：`ΔSR=+0.000/-0.200/-0.400`，`ΔLen=-0.8100/+1.9877/+3.5508`，`ΔTime=-0.2200/+3.5425/+4.0100`，`ΔCurv=-0.024898/+0.020388/+0.029146`
+- iter42（short/mid/long，`cnn-pddqn`）：`ΔSR=-0.200/-0.200/-0.600`，`ΔLen=+0.1707/+2.6254/+6.8958`，`ΔTime=+1.4125/+3.2050/+6.7600`，`ΔCurv=+0.099053/+0.088106/+0.117315`
+- iter43（short/mid/long）：`ΔSR=+0.000/+0.000/+0.000`，`ΔLen=-2.6220/-1.1718/-1.1048`，`ΔTime=-1.3300/+0.0900/-0.1300`，`ΔCurv=+0.019594/+0.057609/+0.008361`
+- iter44（short/mid/long）：`ΔSR=+0.000/+0.000/-0.200`，`ΔLen=-2.3777/-0.8283/-0.8253`，`ΔTime=-0.7600/+0.7100/-0.1650`，`ΔCurv=+0.044134/+0.074414/+0.017628`
+- 结论：iter6/iter7/iter8/iter9/iter10/iter11/iter12/iter13/iter14/iter15/iter16/iter17/iter18/iter19/iter20/iter21/iter22/iter23/iter24/iter25/iter26/iter27/iter28/iter29/iter30/iter31/iter32/iter33/iter34/iter35/iter36/iter37/iter38/iter39/iter40/iter41/iter42/iter43/iter44 均未满足三条门槛，全部 `drop`。
+
 固定 mid（14–42m）推理命令（strict vs hybrid，runs=20）：
 
 ```bash
@@ -157,7 +520,7 @@ conda run -n ros2py310 python game.py --profile repro_20260212_interactive_game_
 | `v6p2p3` | `docs/versions/v6p2p3/` | `configs/v6p2p3.json` | `runs/v6p2p3/train_20260219_142104/infer/20260219_145315` | `0.80 / 1.00` | `1.00 / 1.00` | 已运行（runs=5，待 full20） |
 | `v6p2p4` | `docs/versions/v6p2p4/` | `configs/v6p2p4.json` | `runs/v6p2p4/train_20260219_153029/infer/20260219_161252` | `0.80 / 1.00` | `1.00 / 1.00` | 已运行（runs=5，含 DDPG/SAC 对比，待 full20） |
 | `v6p2p5` | `docs/versions/v6p2p5/` | `configs/v6p2p5.json` | `runs/v6p2p5_quickcheck/20260219_025226` | `1.00 / N/A` | `1.00 / N/A` | 已完成代码隔离（含 quickcheck，待 smoke/full） |
-| `v6p3` | `docs/versions/v6p3/` | `configs/v6p3.json` | `runs/v6p3_smoke120/train_20260219_041557/infer/20260219_043629` | `1.00 / 1.00` | `1.00 / 1.00` | 已运行（smoke:120ep,runs=3；mid 回退，待 full20） |
+| `v6p3` | `docs/versions/v6p3/` | `configs/v6p3.json` | `runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151` | `1.00 / 1.00` | `1.00 / 1.00` | 已运行（迭代至 iter44；short/long 门槛未过，待继续） |
 | `v6p4` | `docs/versions/v6p4/` | `configs/v6p4.json` | `N/A` | `N/A / N/A` | `N/A / N/A` | 已完成配置升级（待 smoke/full） |
 | `v6p5` | `docs/versions/v6p5/` | `configs/v6p5.json` | `N/A` | `N/A / N/A` | `N/A / N/A` | 已完成局部高分辨率观测 + CNN BatchNorm 改造与 self-check（待 smoke/full） |
 
@@ -198,7 +561,7 @@ conda run -n ros2py310 python infer.py --profile repro_20260211_forest_a_cnn_ddq
 
 - `success_rate(CNN-DDQN) >= success_rate(Hybrid A*-MPC)`
 - `avg_path_length(CNN-DDQN) < avg_path_length(Hybrid A*-MPC)`
-- `path_time_s(CNN-DDQN) < path_time_s(Hybrid A*-MPC)`
+- `avg_curvature_1_m(CNN-DDQN) < avg_curvature_1_m(Hybrid A*-MPC)`
 
 任一套件未满足任一条件，即视为未通过最终门槛。
 

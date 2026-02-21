@@ -28,7 +28,7 @@
 | `v6p2p3` | `v6p2p3` | `docs/versions/v6p2p3/` | `configs/v6p2p3.json` | `runs/v6p2p3/train_20260219_142104/infer/20260219_145315` | `0.80` / `1.00` | `1.00` / `1.00` | 已运行（runs=5，待 full20） |
 | `v6p2p4` | `v6p2p4` | `docs/versions/v6p2p4/` | `configs/v6p2p4.json` | `runs/v6p2p4/train_20260219_153029/infer/20260219_161252` | `0.80` / `1.00` | `1.00` / `1.00` | 已运行（runs=5，含 DDPG/SAC 对比，待 full20） |
 | `v6p2p5` | `v6p2p5` | `docs/versions/v6p2p5/` | `configs/v6p2p5.json` | `runs/v6p2p5_quickcheck/20260219_025226` | `1.00` / `N/A` | `1.00` / `N/A` | 已完成代码隔离（含 quickcheck，待 smoke/full） |
-| `v6p3` | `v6p3` | `docs/versions/v6p3/` | `configs/v6p3.json` | `runs/v6p3_smoke120/train_20260219_041557/infer/20260219_043629` | `1.00` / `1.00` | `1.00` / `1.00` | 已运行（smoke:120ep,runs=3；mid 回退，待 full20） |
+| `v6p3` | `v6p3` | `docs/versions/v6p3/` | `configs/v6p3.json` | `runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151` | `1.00` / `1.00` | `1.00` / `1.00` | 已运行（迭代至 iter44；short/long 门槛未过，待继续） |
 | `v6p4` | `v6p4` | `docs/versions/v6p4/` | `configs/v6p4.json` | `N/A` | `N/A` / `N/A` | `N/A` / `N/A` | 已完成配置升级（待 smoke/full） |
 | `v6p5` | `v6p5` | `docs/versions/v6p5/` | `configs/v6p5.json` | `N/A` | `N/A` / `N/A` | `N/A` / `N/A` | 已完成局部高分辨率观测 + CNN BatchNorm 改造与 self-check（待 smoke/full） |
 

@@ -1,0 +1,60 @@
+{
+  "_meta": {
+    "title": "v6p2p1 infer-only minprog-0.04 goaltol2.5 h35 stopspeed0.25 minod0.021 v1",
+    "date": "2026-02-21",
+    "summary": "Single-change from repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_v1: set infer.forest_adm_horizon 40 -> 35 to test whether a slightly shorter admissibility horizon can reduce conservative detours while preserving SR and path-quality deltas versus Hybrid A*-MPC.",
+    "commands": [
+      "ssh ubuntu-zzh 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check\"'",
+      "ssh ubuntu-zzh 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1 --models runs/v6p2p1/train_20260218_193400/models\"'"
+    ],
+    "notes": [
+      "Only changed key: infer.forest_adm_horizon 40 -> 35.",
+      "No retraining; evaluate existing v6p2p1 checkpoint on random short/mid/long runs=5 against Hybrid A*-MPC."
+    ]
+  },
+  "infer": {
+    "envs": [
+      "forest_a::short",
+      "forest_a::mid",
+      "forest_a::long"
+    ],
+    "models": "v6p2p1",
+    "out": "repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1",
+    "rl_algos": [
+      "cnn-ddqn"
+    ],
+    "baselines": [
+      "hybrid_astar_mpc"
+    ],
+    "baseline_timeout": 60.0,
+    "random_start_goal": true,
+    "runs": 5,
+    "progress": true,
+    "forest_no_fallback": false,
+    "forest_adm_horizon": 35,
+    "forest_min_progress_m": -0.04,
+    "forest_min_od_m": 0.021,
+    "forest_action_delta_dot_bins": 15,
+    "forest_action_accel_bins": 15,
+    "rand_min_dist_m": 14.0,
+    "rand_max_dist_m": 42.0,
+    "rand_short_min_dist_m": 6.0,
+    "rand_short_max_dist_m": 14.0,
+    "rand_long_min_dist_m": 42.0,
+    "rand_long_max_dist_m": 0.0,
+    "rand_edge_margin_m": 3.0,
+    "rand_reject_unreachable": true,
+    "rand_reject_policy": "none",
+    "rand_tries": 400,
+    "max_steps": 1200,
+    "no_terminate_on_stuck": true,
+    "goal_tolerance_m": 2.5,
+    "goal_angle_tolerance_deg": 180.0,
+    "goal_stop_speed_m_s": 0.25,
+    "goal_stop_delta_deg": 3.0,
+    "kpi_time_mode": "policy",
+    "device": "auto",
+    "cuda_device": 0,
+    "seed": 33
+  }
+}

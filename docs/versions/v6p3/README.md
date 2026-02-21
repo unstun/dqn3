@@ -3,7 +3,7 @@
 - 版本类型：**Major（v+1）**
 - 上一版本：`v6p2p5`
 - 本版口径：`shielded/hybrid`（推理允许安全过滤与替换）
-- 状态：**已完成 smoke（120ep + runs=3），待 full runs=20**
+- 状态：**已完成多轮 smoke（含 SSH-first 硬核时序续跑），未通过 short/long 门槛，待继续迭代**
 
 ## 本版目标
 - 将 `rl_algos`（训练/推理算法列表）收敛为仅 `cnn-ddqn`（卷积双 Q 网络）。
@@ -27,12 +27,406 @@
 - 训练：`runs/v6p3_smoke120/train_20260219_041557`
 - 推理：`runs/v6p3_smoke120/train_20260219_041557/infer/20260219_043629`
 
+## 最新 SSH-first 续跑（2026-02-20）
+- profile：`configs/repro_20260219_hardcore_cnn_ddqn_smoke_v6p3_temporal_v1.json`
+- iter0：
+  - train：`runs/hardcore_smoke_v6p3_temporal_v1/train_20260220_113810`
+  - infer：`runs/hardcore_smoke_v6p3_temporal_v1/train_20260220_113810/infer/20260220_114613`
+- iter1（单变量：`forest_reward_k_jerk_delta_dot 0.08 -> 0.04`）：
+  - train：`runs/hardcore_smoke_v6p3_temporal_v1/train_20260220_114744`
+  - infer：`runs/hardcore_smoke_v6p3_temporal_v1/train_20260220_114744/infer/20260220_115546`
+- 结果：两轮 short/long 三条门槛均未通过；iter1 较 iter0 进一步退化。
+
+## 新增 SSH-first 单模块 smoke（runs=5，short/mid/long）
+- iter2（单变量：`dueling false -> true`）
+  - profile：`configs/repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_dueling_v1.json`
+  - train：`runs/hardcore_smoke_v6p3_temporal_dueling_v1/train_20260220_125501`
+  - infer：`runs/hardcore_smoke_v6p3_temporal_dueling_v1_eval/20260220_130449`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.200, ΔLen=-0.1107, ΔTime=+1.9875`
+    - mid：`ΔSR=-0.600, ΔLen=+11.0572, ΔTime=+10.7050`
+    - long：`ΔSR=-0.400, ΔLen=+13.5322, ΔTime=+19.5300`
+  - 结论：`drop`（mid/long 显著退化）
+- iter3（单变量：`aux_admissibility_lambda 0.0 -> 0.1`）
+  - profile：`configs/repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_v1.json`
+  - train：`runs/hardcore_smoke_v6p3_temporal_auxadm_v1/train_20260220_131124`
+  - infer：`runs/hardcore_smoke_v6p3_temporal_auxadm_v1/train_20260220_131124/infer/20260220_131928`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.200, ΔLen=+5.4263, ΔTime=+3.5500`
+    - mid：`ΔSR=+0.000, ΔLen=+9.5675, ΔTime=+6.9900`
+    - long：`ΔSR=+0.000, ΔLen=+17.4513, ΔTime=+12.0300`
+  - 结论：`drop`（成功率局部改善，但长度/时间/曲率均明显劣于 Hybrid）
+- iter4（单变量：`forest_reward_k_t 0.14 -> 0.20`，继承 iter3 profile + argv 覆盖）
+  - train：`runs/hardcore_smoke_v6p3_temporal_auxadm_kt020_v1/train_20260220_132246`
+  - infer：`runs/hardcore_smoke_v6p3_temporal_auxadm_kt020_v1_eval/20260220_133012`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.400, ΔLen=+3.1446, ΔTime=+2.4667`
+    - mid：`ΔSR=-0.200, ΔLen=+12.1114, ΔTime=+7.5925`
+    - long：`ΔSR=+0.000, ΔLen=+21.4181, ΔTime=+11.7500`
+  - 结论：`drop`（整体继续退化）
+- iter5（单变量：`cnn_control_lstm false -> true`）
+  - profile：`configs/repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_temporal_auxadm_lstm_v1.json`
+  - train：`runs/hardcore_smoke_v6p3_temporal_auxadm_lstm_v1/train_20260220_140835`
+  - infer：`runs/hardcore_smoke_v6p3_temporal_auxadm_lstm_v1_eval/20260220_141643`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.200, ΔLen=+6.8288, ΔTime=+6.9750`
+    - mid：`ΔSR=-0.600, ΔLen=+23.7504, ΔTime=+11.9300`
+    - long：`ΔSR=+0.000, ΔLen=+28.1549, ΔTime=+16.4400`
+  - 结论：`drop`（mid 成功率明显下滑，三套件长度/时间全面劣化）
+- iter14（以 iter7 为锚点单变量：`forest_reward_k_delta 1.5 -> 1.6`）
+  - profile：`configs/repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_kdelta16_v1.json`
+  - train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta16_v1/train_20260220_191756`
+  - infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta16_v1_eval/20260220_192339`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.200, ΔLen=-1.0105, ΔTime=-0.6375, ΔCurv=+0.050395`
+    - mid：`ΔSR=+0.000, ΔLen=+0.0473, ΔTime=+0.2200, ΔCurv=+0.058223`
+    - long：`ΔSR=-0.200, ΔLen=+1.8267, ΔTime=+1.5925, ΔCurv=+0.099700`
+  - failure_reason：short `reached=4, timeout=1`；mid `reached=5`；long `reached=4, timeout=1`
+  - 结论：`drop`（总通过项从 iter7 的 `4/9` 降为 `2/9`）
+- iter15（以 iter7 为锚点单变量：`infer.forest_min_progress_m 0.01 -> 0.0`，仅推理）
+  - profile：`configs/repro_20260220_hardcore_infer_kjerkdot002_minprog0_v1.json`
+  - infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_minprog0/20260220_194319`
+  - infer run.json：`runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_minprog0/20260220_194319/configs/run.json`
+  - kpi：`runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_minprog0/20260220_194319/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.200, ΔLen=-1.2912, ΔTime=-0.2000, ΔCurv=-0.001931`
+    - mid：`ΔSR=+0.000, ΔLen=+1.6601, ΔTime=+2.1100, ΔCurv=+0.049692`
+    - long：`ΔSR=-0.200, ΔLen=+0.5252, ΔTime=+0.8300, ΔCurv=+0.063114`
+  - failure_reason：short `reached=4, collision=1`；mid `reached=5`；long `reached=4, timeout=1`
+  - 结论：`drop`（short 改善但 mid/long 仍未过门槛）
+- iter16（以 iter7 为锚点单变量：`train.per_beta_steps 0 -> 18000`）
+  - profile：`configs/repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_perbeta18000_v1.json`
+  - train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta18000_v1/train_20260220_195042`
+  - infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta18000_v1_eval/20260220_195639`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.200, ΔLen=-1.1226, ΔTime=-0.6875, ΔCurv=+0.034446`
+    - mid：`ΔSR=-0.200, ΔLen=+1.3755, ΔTime=+4.0300, ΔCurv=+0.069245`
+    - long：`ΔSR=+0.000, ΔLen=+1.7113, ΔTime=+5.4100, ΔCurv=+0.096009`
+  - failure_reason：short `reached=4, collision=1`；mid `reached=4, collision=1`；long `reached=5`
+  - 结论：`drop`（long 成功率持平，但 mid/long 的长度/时间/曲率退化）
+- iter17（以 iter7 为锚点单变量：`train.per_eps_demo 3.0 -> 2.0`）
+  - profile：`configs/repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_perepsdemo2_v1.json`
+  - train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perepsdemo2_v1/train_20260220_200901`
+  - infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perepsdemo2_v1_eval/20260220_201525`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.200, ΔLen=-1.0835, ΔTime=-0.6625, ΔCurv=+0.022110`
+    - mid：`ΔSR=-0.200, ΔLen=+0.3474, ΔTime=+0.4675, ΔCurv=+0.042381`
+    - long：`ΔSR=-0.400, ΔLen=+3.4743, ΔTime=+7.3800, ΔCurv=+0.123238`
+  - failure_reason：short `reached=4, timeout=1`；mid `reached=4, timeout=1`；long `reached=3, timeout=2`
+  - 结论：`drop`（short 长度/时间改善但曲率退化；mid/long 的成功率与长度/时间/曲率均劣于 Hybrid）
+- iter18（以 iter7 为锚点单变量：`train.per_alpha 0.4 -> 0.3`）
+  - profile：`configs/repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_peralpha030_v1.json`
+  - train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_peralpha030_v1/train_20260220_202359`
+  - infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_peralpha030_v1_eval/20260220_203046`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=+2.2200, ΔTime=+8.1300, ΔCurv=+0.163429`
+    - mid：`ΔSR=-0.200, ΔLen=+3.1837, ΔTime=+6.6050, ΔCurv=+0.112781`
+    - long：`ΔSR=+0.000, ΔLen=+2.0088, ΔTime=+1.7900, ΔCurv=+0.140018`
+  - failure_reason：short `reached=5`；mid `reached=4, collision=1`；long `reached=5`
+  - 结论：`drop`（short/long 虽达到 `SR=1.0`，但三套件长度/时间/曲率均劣于 Hybrid，且 mid 成功率下降）
+- iter19（以 iter7 为锚点单变量：`train.demo_lambda 8.0 -> 6.0`）
+  - profile：`configs/repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_demolambda6_v1.json`
+  - train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_demolambda6_v1/train_20260220_205159`
+  - infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_demolambda6_v1_eval/20260220_205847`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.400, ΔLen=-2.1082, ΔTime=-1.0833, ΔCurv=-0.033810`
+    - mid：`ΔSR=-0.200, ΔLen=-0.1574, ΔTime=+2.0050, ΔCurv=+0.053324`
+    - long：`ΔSR=-0.400, ΔLen=+0.8991, ΔTime=+2.3133, ΔCurv=+0.064787`
+  - failure_reason：short `reached=3, timeout=2`；mid `reached=4, timeout=1`；long `reached=3, timeout=2`
+  - 结论：`drop`（仅短程长度/时间/曲率改善，mid/long 仍退化，且三套件成功率均低于 Hybrid）
+- iter20（以 iter7 为锚点单变量：`train.n_step 0 -> 3`）
+  - profile：`configs/repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_nstep3_v1.json`
+  - train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_nstep3_v1/train_20260220_211229`
+  - infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_nstep3_v1_eval/20260220_211918`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.200, ΔLen=+3.4283, ΔTime=+4.6250, ΔCurv=+0.094259`
+    - mid：`ΔSR=-0.400, ΔLen=+1.8184, ΔTime=+3.7633, ΔCurv=+0.072498`
+    - long：`ΔSR=-0.800, ΔLen=+2.9520, ΔTime=+3.8800, ΔCurv=+0.082539`
+  - failure_reason：short `reached=4, timeout=1`；mid `reached=3, timeout=2`；long `reached=1, timeout=4`
+  - 结论：`drop`（`pass_count=0/12`，三套件全指标退化）
+- iter21（以 iter7 为锚点单变量：`train.per_beta_steps 0 -> 9000`）
+  - profile：`configs/repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_perbeta9000_v1.json`
+  - train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta9000_v1/train_20260220_214539`
+  - infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_perbeta9000_v1_eval/20260220_215152`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.400, ΔLen=-2.3091, ΔTime=-1.1833, ΔCurv=+0.011402`
+    - mid：`ΔSR=-0.200, ΔLen=+2.4022, ΔTime=+10.0050, ΔCurv=+0.068140`
+    - long：`ΔSR=-0.600, ΔLen=+2.7409, ΔTime=+1.9800, ΔCurv=+0.127167`
+  - failure_reason：short `reached=3, timeout=2`；mid `reached=4, timeout=1`；long `reached=2, timeout=3`
+  - 结论：`drop`（short/mid/long 成功率进一步下滑，mid/long 长度与曲率继续退化）
+- iter22（以 iter7 为锚点单变量：`infer.forest_min_progress_m 0.01 -> 0.005`，仅推理）
+  - profile：`configs/repro_20260220_hardcore_infer_kjerkdot002_minprog0005_v1.json`
+  - infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_minprog0005/20260220_222008`
+  - infer run.json：`runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_minprog0005/20260220_222008/configs/run.json`
+  - kpi：`runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_minprog0005/20260220_222008/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.200, ΔLen=-1.2912, ΔTime=-0.2000, ΔCurv=-0.001931`
+    - mid：`ΔSR=+0.000, ΔLen=+1.6660, ΔTime=+2.0900, ΔCurv=+0.049762`
+    - long：`ΔSR=-0.200, ΔLen=+0.6902, ΔTime=+0.8800, ΔCurv=+0.064975`
+  - failure_reason：short `reached=4, collision=1`；mid `reached=5`；long `reached=4, timeout=1`
+  - 结论：`drop`（与 iter15 相比无实质改善，long 的长度/时间/曲率小幅退化）
+- iter23（以 `repro_20260220_v6p2p1_infer_minprog_neg002_goaltol20_h40_v1` 为锚点单变量：`infer.goal_stop_delta_deg 3.0 -> 5.0`，仅推理）
+  - profile：`configs/repro_20260220_v6p2p1_infer_minprog_neg002_goaltol20_h40_stop5_v1.json`
+  - infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg002_goaltol20_h40_stop5_v1/20260220_223417`
+  - infer run.json：`runs/repro_20260220_v6p2p1_infer_minprog_neg002_goaltol20_h40_stop5_v1/20260220_223417/configs/run.json`
+  - kpi：`runs/repro_20260220_v6p2p1_infer_minprog_neg002_goaltol20_h40_stop5_v1/20260220_223417/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.200, ΔLen=-2.1582, ΔTime=-1.0375, ΔCurv=-0.017899`
+    - mid：`ΔSR=+0.000, ΔLen=-0.6153, ΔTime=+0.6300, ΔCurv=+0.070544`
+    - long：`ΔSR=+0.000, ΔLen=-0.5872, ΔTime=+0.0800, ΔCurv=+0.007390`
+  - failure_reason：short `reached=4, timeout=1`；mid `reached=5`；long `reached=5`
+  - 结论：`drop`（与父 profile `...goaltol20_h40_v1` 完全一致，放宽 `goal_stop_delta_deg` 未带来可观测变化）
+- iter24（以 iter7 为锚点单变量：`train.forest_reward_k_delta 1.5 -> 1.4`）
+  - profile：`configs/repro_20260220_hardcore_cnn_ddqn_smoke_v6p2p1_kjerkdot002_kdelta14_v1.json`
+  - train：`runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta14_v1/train_20260220_225403`
+  - infer：`runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta14_v1_eval/20260220_230009`
+  - train run.json：`runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta14_v1/train_20260220_225403/configs/run.json`
+  - infer run.json：`runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta14_v1_eval/20260220_230009/configs/run.json`
+  - kpi：`runs/hardcore_smoke_v6p2p1_kjerkdot002_kdelta14_v1_eval/20260220_230009/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-1.0569, ΔTime=-0.3900, ΔCurv=+0.016018`
+    - mid：`ΔSR=-0.200, ΔLen=+0.3507, ΔTime=+0.2300, ΔCurv=+0.021342`
+    - long：`ΔSR=-0.200, ΔLen=-0.1226, ΔTime=+0.5800, ΔCurv=+0.044549`
+  - failure_reason：short `reached=5`；mid `reached=4, timeout=1`；long `reached=4, timeout=1`
+  - 结论：`drop`（仅 short 的 SR/长度/时间改善，但三套件曲率均劣于 Hybrid，且 mid/long 成功率不达标）
+- iter25（以 `repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed020_v1` 为锚点单变量：`infer.goal_stop_speed_m_s 0.20 -> 0.25`，仅推理）
+  - profile：`configs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_v1.json`
+  - infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_v1/20260220_233615`
+  - infer run.json：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_v1/20260220_233615/configs/run.json`
+  - kpi：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_v1/20260220_233615/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.6342, ΔTime=-1.3300, ΔCurv=+0.020555`
+    - mid：`ΔSR=+0.000, ΔLen=-1.1599, ΔTime=+0.3000, ΔCurv=+0.067915`
+    - long：`ΔSR=+0.000, ΔLen=-1.0481, ΔTime=-0.1100, ΔCurv=+0.008201`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=5`
+  - 结论：`drop`（SR/长度全面追平或优于 Hybrid，但 mid 时间仍慢于 Hybrid 且三套件曲率均劣于 Hybrid）
+- iter26（以 iter25 为锚点单变量：`infer.forest_min_od_m 0.02 -> 0.0005`，仅推理）
+  - profile：`configs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod0005_v1.json`
+  - infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod0005_v1/20260221_000014`
+  - infer run.json：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod0005_v1/20260221_000014/configs/run.json`
+  - kpi：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod0005_v1/20260221_000014/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.5793, ΔTime=-1.2700, ΔCurv=+0.024839`
+    - mid：`ΔSR=-0.200, ΔLen=+0.2332, ΔTime=+6.6550, ΔCurv=+0.082897`
+    - long：`ΔSR=-0.200, ΔLen=-0.7387, ΔTime=+0.2475, ΔCurv=+0.023740`
+  - failure_reason：short `reached=5`；mid `reached=4, timeout=1`；long `reached=4, collision=1`
+  - 结论：`drop`（相比 iter25，short 三项指标略回退，mid/long 成功率下降且曲率进一步劣化）
+- iter27（以 iter25 为锚点单变量：`infer.goal_tolerance_m 2.5 -> 3.0`，仅推理）
+  - profile：`configs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol30_h40_stopspeed025_v1.json`
+  - infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol30_h40_stopspeed025_v1/20260221_002946`
+  - infer run.json：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol30_h40_stopspeed025_v1/20260221_002946/configs/run.json`
+  - kpi：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol30_h40_stopspeed025_v1/20260221_002946/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.200, ΔLen=-3.6040, ΔTime=-1.7750, ΔCurv=+0.016947`
+    - mid：`ΔSR=+0.000, ΔLen=-1.6124, ΔTime=+0.0500, ΔCurv=+0.068318`
+    - long：`ΔSR=+0.000, ΔLen=-1.3131, ΔTime=-0.2700, ΔCurv=+0.008261`
+  - failure_reason：short `reached=4, collision=1`；mid `reached=5`；long `reached=5`
+  - 结论：`drop`（mid/long 长度与时间改善，但 short 成功率下降且三套件曲率仍劣于 Hybrid）
+- iter28（以 iter25 为锚点单变量：`infer.goal_stop_delta_deg 3.0 -> 2.0`，仅推理）
+  - profile：`configs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_stop2_v1.json`
+  - infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_stop2_v1/20260221_004850`
+  - infer run.json：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_stop2_v1/20260221_004850/configs/run.json`
+  - kpi：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_stop2_v1/20260221_004850/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.7318, ΔTime=-1.6000, ΔCurv=+0.020961`
+    - mid：`ΔSR=+0.000, ΔLen=-1.1599, ΔTime=+0.3000, ΔCurv=+0.067915`
+    - long：`ΔSR=+0.000, ΔLen=-1.0481, ΔTime=-0.1100, ΔCurv=+0.008201`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=5`
+  - 结论：`drop`（相比 iter25，short 长度/时间改善但曲率更差；mid/long 与 iter25 基本一致，曲率仍高于 Hybrid）
+- iter29（以 iter25 为锚点单变量：`infer.goal_stop_speed_m_s 0.25 -> 0.30`，仅推理）
+  - profile：`configs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed030_v1.json`
+  - infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed030_v1/20260221_011249`
+  - infer run.json：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed030_v1/20260221_011249/configs/run.json`
+  - kpi：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed030_v1/20260221_011249/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.6339, ΔTime=-1.3300, ΔCurv=+0.020621`
+    - mid：`ΔSR=+0.000, ΔLen=-1.1533, ΔTime=+0.3300, ΔCurv=+0.067999`
+    - long：`ΔSR=+0.000, ΔLen=-1.0513, ΔTime=-0.1200, ΔCurv=+0.008256`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=5`
+  - 结论：`drop`（与 iter25/iter28 相比，short 与 long 的长度/时间变化很小，mid 时间仍慢于 Hybrid，且三套件曲率均劣于 Hybrid）
+- iter30（以 iter25 为锚点单变量：`infer.forest_min_od_m 0.02 -> 0.001`，仅推理）
+  - profile：`configs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod001_v1.json`
+  - infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod001_v1/20260221_014113`
+  - infer run.json：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod001_v1/20260221_014113/configs/run.json`
+  - kpi：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod001_v1/20260221_014113/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.5793, ΔTime=-1.2700, ΔCurv=+0.024839`
+    - mid：`ΔSR=-0.200, ΔLen=+0.2149, ΔTime=+6.6425, ΔCurv=+0.082388`
+    - long：`ΔSR=+0.000, ΔLen=+0.4192, ΔTime=+1.7200, ΔCurv=+0.026110`
+  - failure_reason：short `reached=5`；mid `reached=4, timeout=1`；long `reached=5`
+  - 结论：`drop`（short 仍优于 Hybrid，但 mid 成功率下降且 mid/long 的长度、时间、曲率均退化）
+- iter31（以 iter25 为锚点单变量：`infer.forest_min_od_m 0.02 -> 0.005`，仅推理）
+  - profile：`configs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod005_v1.json`
+  - infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod005_v1/20260221_015959`
+  - infer run.json：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod005_v1/20260221_015959/configs/run.json`
+  - kpi：`runs/repro_20260220_v6p2p1_infer_minprog_neg005_goaltol25_h40_stopspeed025_minod005_v1/20260221_015959/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.5793, ΔTime=-1.2700, ΔCurv=+0.024839`
+    - mid：`ΔSR=+0.000, ΔLen=-0.1306, ΔTime=+5.7500, ΔCurv=+0.107921`
+    - long：`ΔSR=+0.000, ΔLen=-0.5369, ΔTime=+0.9900, ΔCurv=+0.045249`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=5`
+  - 结论：`drop`（mid 成功率恢复到 1.0 且长度改善，但 mid/long 时间明显慢于 Hybrid，三套件曲率仍劣于 Hybrid）
+- iter32（以 iter25 为锚点单变量：`infer.forest_min_progress_m -0.05 -> -0.03`，仅推理）
+  - profile：`configs/repro_20260220_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_v1.json`
+  - infer：`runs/repro_20260220_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_v1/20260221_021255`
+  - infer run.json：`runs/repro_20260220_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_v1/20260221_021255/configs/run.json`
+  - kpi：`runs/repro_20260220_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_v1/20260221_021255/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.6208, ΔTime=-1.3300, ΔCurv=+0.019560`
+    - mid：`ΔSR=+0.000, ΔLen=-1.1017, ΔTime=+0.3300, ΔCurv=+0.069576`
+    - long：`ΔSR=+0.000, ΔLen=-0.9498, ΔTime=-0.1200, ΔCurv=+0.007490`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=5`
+  - 结论：`drop`（长度保持优势，但 mid 时间仍慢于 Hybrid，且三套件曲率仍高于 Hybrid）
+- iter33（以 iter32 为锚点单变量：`infer.forest_min_od_m 0.02 -> 0.03`，仅推理）
+  - profile：`configs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod003_v1.json`
+  - infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod003_v1/20260221_023559`
+  - infer run.json：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod003_v1/20260221_023559/configs/run.json`
+  - kpi：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod003_v1/20260221_023559/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.6040, ΔTime=-1.3200, ΔCurv=+0.018609`
+    - mid：`ΔSR=+0.000, ΔLen=-0.7769, ΔTime=+0.9700, ΔCurv=+0.100912`
+    - long：`ΔSR=-0.200, ΔLen=-0.8771, ΔTime=-0.1650, ΔCurv=+0.012065`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=4, timeout=1`
+  - 结论：`drop`（short 保持优势，但 long 成功率下降，mid 时间与曲率显著退化）
+- iter34（以 iter32 为锚点单变量：`infer.forest_min_od_m 0.02 -> 0.025`，仅推理）
+  - profile：`configs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0025_v1.json`
+  - infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0025_v1/20260221_030158`
+  - infer run.json：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0025_v1/20260221_030158/configs/run.json`
+  - kpi：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0025_v1/20260221_030158/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.6208, ΔTime=-1.3300, ΔCurv=+0.019560`
+    - mid：`ΔSR=+0.000, ΔLen=-0.9845, ΔTime=+0.7100, ΔCurv=+0.071521`
+    - long：`ΔSR=-0.200, ΔLen=-0.5702, ΔTime=-0.0025, ΔCurv=+0.016168`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=4, collision=1`
+  - 结论：`drop`（相比 iter33，mid 侧回升但 long 成功率仍下降，且三套件曲率均高于 Hybrid）
+- iter35（以 iter34 为锚点单变量：`infer.forest_min_od_m 0.025 -> 0.019`，仅推理）
+  - profile：`configs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0019_v1.json`
+  - infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0019_v1/20260221_032857`
+  - infer run.json：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0019_v1/20260221_032857/configs/run.json`
+  - kpi：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0019_v1/20260221_032857/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.6133, ΔTime=-1.3200, ΔCurv=+0.018468`
+    - mid：`ΔSR=+0.000, ΔLen=-0.9376, ΔTime=+0.9800, ΔCurv=+0.068749`
+    - long：`ΔSR=+0.000, ΔLen=-0.3637, ΔTime=+0.2000, ΔCurv=+0.017812`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=5`
+  - 结论：`drop`（恢复了 long 成功率，但 mid/long 时间回退，且三套件曲率仍高于 Hybrid）
+- iter36（以 iter35 为锚点单变量：`infer.forest_min_od_m 0.019 -> 0.021`，仅推理）
+  - profile：`configs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0021_v1.json`
+  - infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0021_v1/20260221_034837`
+  - infer run.json：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0021_v1/20260221_034837/configs/run.json`
+  - kpi：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed025_minod0021_v1/20260221_034837/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.6208, ΔTime=-1.3300, ΔCurv=+0.019560`
+    - mid：`ΔSR=+0.000, ΔLen=-1.1377, ΔTime=+0.1100, ΔCurv=+0.057419`
+    - long：`ΔSR=+0.000, ΔLen=-0.9498, ΔTime=-0.1200, ΔCurv=+0.007490`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=5`
+  - 结论：`drop`（相较 iter35，mid/long 时间回升，但三套件 `ΔCurv>0` 且 mid 时间仍慢于 Hybrid）
+- iter37（以 iter36 为锚点单变量：`infer.goal_stop_speed_m_s 0.25 -> 0.30`，仅推理）
+  - profile：`configs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed030_minod0021_v1.json`
+  - infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed030_minod0021_v1/20260221_085658`
+  - infer run.json：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed030_minod0021_v1/20260221_085658/configs/run.json`
+  - kpi：`runs/repro_20260221_v6p2p1_infer_minprog_neg003_goaltol25_h40_stopspeed030_minod0021_v1/20260221_085658/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.6186, ΔTime=-1.3200, ΔCurv=+0.019617`
+    - mid：`ΔSR=+0.000, ΔLen=-1.1350, ΔTime=+0.1200, ΔCurv=+0.057460`
+    - long：`ΔSR=+0.000, ΔLen=-0.9509, ΔTime=-0.1200, ΔCurv=+0.007576`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=5`
+  - 结论：`drop`（相较 iter36，short/long 仅有微小波动，mid 时间仍慢于 Hybrid，且三套件曲率仍高于 Hybrid）
+- iter38（以 iter36 为锚点单变量：`infer.forest_min_progress_m -0.03 -> -0.02`，仅推理）
+  - profile：`configs/repro_20260221_v6p2p1_infer_minprog_neg002_goaltol25_h40_stopspeed025_minod0021_v1.json`
+  - infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg002_goaltol25_h40_stopspeed025_minod0021_v1/20260221_093702`
+  - infer run.json：`runs/repro_20260221_v6p2p1_infer_minprog_neg002_goaltol25_h40_stopspeed025_minod0021_v1/20260221_093702/configs/run.json`
+  - kpi：`runs/repro_20260221_v6p2p1_infer_minprog_neg002_goaltol25_h40_stopspeed025_minod0021_v1/20260221_093702/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.6208, ΔTime=-1.3300, ΔCurv=+0.019560`
+    - mid：`ΔSR=+0.000, ΔLen=-1.0987, ΔTime=+0.1500, ΔCurv=+0.054722`
+    - long：`ΔSR=+0.000, ΔLen=-0.9498, ΔTime=-0.1200, ΔCurv=+0.007490`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=5`
+  - 结论：`drop`（相较 iter37，mid 曲率略降但 mid 时间回升，且三套件曲率仍高于 Hybrid）
+- iter39（以 iter38 为锚点单变量：`infer.goal_tolerance_m 2.5 -> 1.0`，仅推理）
+  - profile：`configs/repro_20260221_v6p2p1_infer_minprog_neg002_goaltol10_h40_stopspeed025_minod0021_v1.json`
+  - infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg002_goaltol10_h40_stopspeed025_minod0021_v1/20260221_095912`
+  - infer run.json：`runs/repro_20260221_v6p2p1_infer_minprog_neg002_goaltol10_h40_stopspeed025_minod0021_v1/20260221_095912/configs/run.json`
+  - kpi：`runs/repro_20260221_v6p2p1_infer_minprog_neg002_goaltol10_h40_stopspeed025_minod0021_v1/20260221_095912/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-0.5911, ΔTime=+0.5700, ΔCurv=+0.054146`
+    - mid：`ΔSR=+0.000, ΔLen=+0.2831, ΔTime=+0.9900, ΔCurv=+0.052398`
+    - long：`ΔSR=+0.000, ΔLen=+0.1027, ΔTime=+0.7300, ΔCurv=+0.016759`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=5`
+  - 结论：`drop`（严格终点容差下 `ΔSR` 不变，但长度/时间显著回退，曲率依旧高于 Hybrid）
+- iter40（以 iter38 为锚点单变量：`infer.forest_min_progress_m -0.02 -> -0.04`，仅推理）
+  - profile：`configs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_v1.json`
+  - infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_v1/20260221_102613`
+  - infer run.json：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_v1/20260221_102613/configs/run.json`
+  - kpi：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_v1/20260221_102613/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.6220, ΔTime=-1.3300, ΔCurv=+0.019594`
+    - mid：`ΔSR=+0.000, ΔLen=-1.1718, ΔTime=+0.0900, ΔCurv=+0.057609`
+    - long：`ΔSR=+0.000, ΔLen=-1.1054, ΔTime=-0.1400, ΔCurv=+0.008304`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=5`
+  - 结论：`drop`（mid 时间相较 iter38 改善，但 mid 曲率反弹且三套件 `ΔCurv>0`，仍未通过门槛）
+- iter41（单模块：启用 `Munchausen-DQN`，train+infer）
+  - profile：`configs/repro_20260220_hardcore_cnn_ddqn_smoke_v6p3_munchausen_v1.json`
+  - train：`runs/hardcore_smoke_v6p3_munchausen_v1/train_20260221_115656`
+  - infer：`runs/hardcore_smoke_v6p3_munchausen_v1_eval/20260221_120252`
+  - train run.json：`runs/hardcore_smoke_v6p3_munchausen_v1/train_20260221_115656/configs/run.json`
+  - infer run.json：`runs/hardcore_smoke_v6p3_munchausen_v1_eval/20260221_120252/configs/run.json`
+  - kpi：`runs/hardcore_smoke_v6p3_munchausen_v1_eval/20260221_120252/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-0.8100, ΔTime=-0.2200, ΔCurv=-0.024898`
+    - mid：`ΔSR=-0.200, ΔLen=+1.9877, ΔTime=+3.5425, ΔCurv=+0.020388`
+    - long：`ΔSR=-0.400, ΔLen=+3.5508, ΔTime=+4.0100, ΔCurv=+0.029146`
+  - failure_reason：short `reached=5`；mid `reached=4, timeout=1`；long `reached=3, timeout=2`
+  - 结论：`drop`（short 三项与曲率均优于 Hybrid，但 mid/long 的成功率、长度、时间、曲率均退化）
+- iter42（单模块替换：`cnn-ddqn -> cnn-pddqn`，保留 `Munchausen-DQN`，train+infer）
+  - profile：`configs/repro_20260221_hardcore_cnn_pddqn_smoke_v6p3_munchausen_v1.json`
+  - train：`runs/hardcore_smoke_v6p3_pddqn_munchausen_v1/train_20260221_131911`
+  - infer：`runs/hardcore_smoke_v6p3_pddqn_munchausen_v1_eval/20260221_132523`
+  - train run.json：`runs/hardcore_smoke_v6p3_pddqn_munchausen_v1/train_20260221_131911/configs/run.json`
+  - infer run.json：`runs/hardcore_smoke_v6p3_pddqn_munchausen_v1_eval/20260221_132523/configs/run.json`
+  - kpi：`runs/hardcore_smoke_v6p3_pddqn_munchausen_v1_eval/20260221_132523/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-PDDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=-0.200, ΔLen=+0.1707, ΔTime=+1.4125, ΔCurv=+0.099053`
+    - mid：`ΔSR=-0.200, ΔLen=+2.6254, ΔTime=+3.2050, ΔCurv=+0.088106`
+    - long：`ΔSR=-0.600, ΔLen=+6.8958, ΔTime=+6.7600, ΔCurv=+0.117315`
+  - failure_reason：short `reached=4, collision=1`；mid `reached=4, collision=1`；long `reached=2, timeout=3`
+  - 结论：`drop`（三套件成功率下滑，且长度/时间/曲率全面回退）
+- iter43（以 iter40 为锚点单变量：`infer.goal_stop_delta_deg 3.0 -> 4.0`，仅推理）
+  - profile：`configs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_stop4_v1.json`
+  - infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_stop4_v1/20260221_153548`
+  - infer run.json：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_stop4_v1/20260221_153548/configs/run.json`
+  - kpi：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_stop4_v1/20260221_153548/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.6220, ΔTime=-1.3300, ΔCurv=+0.019594`
+    - mid：`ΔSR=+0.000, ΔLen=-1.1718, ΔTime=+0.0900, ΔCurv=+0.057609`
+    - long：`ΔSR=+0.000, ΔLen=-1.1048, ΔTime=-0.1300, ΔCurv=+0.008361`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=5`
+  - 结论：`drop`（与 iter40 几乎重合，`goal_stop_delta_deg` 放宽未带来可观测增益）
+- iter44（以 iter40 为锚点单变量：`infer.forest_adm_horizon 40 -> 35`，仅推理）
+  - profile：`configs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1.json`
+  - infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151`
+  - infer run.json：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151/configs/run.json`
+  - kpi：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151/table2_kpis_mean_raw.csv`
+  - 对 Hybrid 增量（`CNN-DDQN - Hybrid A*-MPC`）：
+    - short：`ΔSR=+0.000, ΔLen=-2.3777, ΔTime=-0.7600, ΔCurv=+0.044134`
+    - mid：`ΔSR=+0.000, ΔLen=-0.8283, ΔTime=+0.7100, ΔCurv=+0.074414`
+    - long：`ΔSR=-0.200, ΔLen=-0.8253, ΔTime=-0.1650, ΔCurv=+0.017628`
+  - failure_reason：short `reached=5`；mid `reached=5`；long `reached=4, collision=1`
+  - 结论：`drop`（long 成功率下降，mid 时间回退且三套件曲率均高于 Hybrid）
+
 ## 当前结论
 - smoke（runs=3）下，`CNN-DDQN` 在 `short/long` 达到 `SR=1.000`，但 `mid` 为 `SR=0.333`。
 - `Hybrid A*-MPC` 在 `short/mid/long` 均为 `SR=1.000`。
-- 当前主要问题集中在 `mid` 套件的碰撞失败（`collision`）。
+- 当前主要问题是：在 `runs=5` 的 short/mid/long 上，`CNN-DDQN` 仍无法同时满足 `SR>=` 且 `Len/Time<` 三条门槛。
+- 已完成严格容差复评（iter39，`goal_tolerance_m=1.0`）：`CNN-DDQN` 三套件 `SR` 维持 1.0，但长度/时间对比 Hybrid 明显变差，说明当前方案并非靠放宽容差就能通过门槛。
+- 已完成负向进展阈值复评（iter40，`forest_min_progress_m=-0.04`）：mid 的 `ΔTime` 有所回落（`+0.0900`），但 mid 曲率回升到 `+0.057609` 且三套件曲率仍高于 Hybrid，仍判定 `drop`。
+- 已完成 `Munchausen-DQN` 单模块 smoke（iter41）：short 指标改善，但 mid/long 出现 `ΔSR` 下滑与长度/时间/曲率回退，仍判定 `drop`。
+- 已完成 `CNN-PDDQN` 单模块替换 smoke（iter42）：short/mid/long 全部出现 `ΔSR<0` 且长度/时间/曲率回退，判定 `drop`。
+- 已完成 `goal_stop_delta_deg` 放宽复评（iter43，`3.0 -> 4.0`）：short/mid 与 iter40 完全一致，long 仅有微小浮动（`ΔLen -1.1054 -> -1.1048`，`ΔTime -0.1400 -> -0.1300`，`ΔCurv +0.008304 -> +0.008361`），仍判定 `drop`。
+- 已完成 `forest_adm_horizon` 缩短复评（iter44，`40 -> 35`）：short 长度/时间仍优于 Hybrid，但 mid 时间回退到 `+0.7100` 且 long 成功率降为 `0.8`，判定 `drop`。
 
 ## 下一步
-1. 运行 smoke（建议：`--episodes 120` + `short/mid/long` 各 `runs=3`）。
-2. smoke 通过后运行 full（建议：`--episodes 300` + `runs=20`）。
-3. 在本版本四件套中回填 run 路径、KPI 与 failure_reason 分布。
+1. 保持 SSH-first（`ubuntu-zzh`）执行，继续只做模型/奖励/时序结构增量。
+2. 下一轮停止“终点/停止/admissibility 容差口径”类调参，改做模块增强（网络结构、损失函数、replay 机制）以获得可解释性能提升。
+  - 注：`iter16(per_beta=18000)`、`iter21(per_beta=9000)`、`iter22(min_progress=0.005)`、`iter23(goal_stop_delta=5)`、`iter24(k_delta=1.4)`、`iter25(stopspeed=0.25)`、`iter26(min_od=0.0005)`、`iter27(goaltol=3.0)`、`iter28(stop2)`、`iter29(stopspeed=0.30)`、`iter30(min_od=0.001)`、`iter31(min_od=0.005)`、`iter32(min_progress=-0.03)`、`iter33(min_od=0.03)`、`iter34(min_od=0.025)`、`iter35(min_od=0.019)`、`iter36(min_od=0.021)`、`iter37(stopspeed=0.30,min_od=0.021)`、`iter38(min_progress=-0.02,min_od=0.021,stopspeed=0.25)`、`iter39(goaltol=1.0,min_progress=-0.02,min_od=0.021)`、`iter40(min_progress=-0.04,min_od=0.021,stopspeed=0.25)`、`iter41(munchausen_v1)`、`iter42(cnn_pddqn_munchausen_v1)`、`iter43(stop4)` 与 `iter44(h35)` 均未改善门槛表现。
+3. 每轮 train/infer 后同步更新本版本四件套与中英文 README 的最新命令/路径。

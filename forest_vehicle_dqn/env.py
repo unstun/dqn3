@@ -604,7 +604,10 @@ class AMRBicycleEnv(gym.Env):
         reward_k_p: float = 12.0,
         reward_k_t: float = 0.1,
         reward_k_delta: float = 1.5,
+        reward_k_delta_dot: float = 0.0,
+        reward_k_jerk_delta_dot: float = 0.0,
         reward_k_a: float = 0.2,
+        reward_k_jerk_a: float = 0.0,
         reward_k_kappa: float = 0.2,
         reward_k_o: float = 1.5,
         reward_k_v: float = 2.0,
@@ -635,6 +638,8 @@ class AMRBicycleEnv(gym.Env):
         action_delta_dot_bins: int = 7,
         action_accel_bins: int = 5,
         action_grid_power: float = 1.0,
+        obs_include_prev_controls: bool = False,
+        obs_control_history_len: int = 0,
     ) -> None:
         super().__init__()
 
@@ -757,11 +762,20 @@ class AMRBicycleEnv(gym.Env):
         self.reward_k_p = float(reward_k_p)
         self.reward_k_t = float(reward_k_t)
         self.reward_k_delta = float(reward_k_delta)
+        self.reward_k_delta_dot = float(reward_k_delta_dot)
+        self.reward_k_jerk_delta_dot = float(reward_k_jerk_delta_dot)
         self.reward_k_a = float(reward_k_a)
+        self.reward_k_jerk_a = float(reward_k_jerk_a)
         self.reward_k_kappa = float(reward_k_kappa)
         self.reward_k_o = float(reward_k_o)
         self.reward_k_v = float(reward_k_v)
         self.reward_k_c = float(reward_k_c)
+        if not (self.reward_k_delta_dot >= 0.0):
+            raise ValueError("reward_k_delta_dot must be >= 0")
+        if not (self.reward_k_jerk_delta_dot >= 0.0):
+            raise ValueError("reward_k_jerk_delta_dot must be >= 0")
+        if not (self.reward_k_jerk_a >= 0.0):
+            raise ValueError("reward_k_jerk_a must be >= 0")
         self.reward_no_progress_penalty = float(reward_no_progress_penalty)
         if not (self.reward_no_progress_penalty >= 0.0):
             raise ValueError("reward_no_progress_penalty must be >= 0")
@@ -822,6 +836,15 @@ class AMRBicycleEnv(gym.Env):
         self.action_grid_power = float(action_grid_power)
         if not (self.action_grid_power > 0.0):
             raise ValueError("action_grid_power must be > 0")
+        self.obs_control_history_len = int(obs_control_history_len)
+        if self.obs_control_history_len < 0:
+            raise ValueError("obs_control_history_len must be >= 0")
+        if self.obs_control_history_len > 16:
+            raise ValueError("obs_control_history_len must be <= 16")
+        if int(self.obs_control_history_len) == 0 and bool(obs_include_prev_controls):
+            # Backward compatibility: old boolean flag implies one-step control history.
+            self.obs_control_history_len = 1
+        self.obs_include_prev_controls = bool(int(self.obs_control_history_len) > 0)
 
         self.action_table = build_ackermann_action_table(
             delta_dot_max_rad_s=float(model.delta_dot_max_rad_s),
@@ -855,7 +878,8 @@ class AMRBicycleEnv(gym.Env):
                 constant_values=1,
             )
 
-        obs_dim = 10 + int(self.obs_map_size) * int(self.obs_map_size)
+        self._obs_scalar_dim = 10 + 2 * int(self.obs_control_history_len)
+        obs_dim = int(self._obs_scalar_dim) + int(self.obs_map_size) * int(self.obs_map_size)
         self.observation_space = gym.spaces.Box(
             low=-1.0, high=1.0, shape=(obs_dim,), dtype=np.float32
         )
@@ -872,6 +896,7 @@ class AMRBicycleEnv(gym.Env):
         self._delta_rad = 0.0
         self._prev_delta_dot = 0.0
         self._prev_a = 0.0
+        self._control_history: list[tuple[float, float]] = [(0.0, 0.0)] * int(self.obs_control_history_len)
         self._last_od_m = 0.0
         self._last_collision = False
         self._stuck_pos_history: list[tuple[float, float]] = []
@@ -1251,6 +1276,7 @@ class AMRBicycleEnv(gym.Env):
         self._delta_rad = 0.0
         self._prev_delta_dot = 0.0
         self._prev_a = 0.0
+        self._control_history = [(0.0, 0.0)] * int(self.obs_control_history_len)
         self._last_od_m, self._last_collision = self._od_and_collision_m()
         self._stuck_pos_history = [(float(self._x_m), float(self._y_m))]
         self._ha_start_xy = (int(ha_start_xy[0]), int(ha_start_xy[1]))
@@ -1362,9 +1388,12 @@ class AMRBicycleEnv(gym.Env):
                 reward -= float(self.reward_no_progress_penalty)
         # Smoothness
         reward -= self.reward_k_delta * float(delta_next - delta_before) ** 2
+        reward -= self.reward_k_delta_dot * float(delta_dot) ** 2
+        reward -= self.reward_k_jerk_delta_dot * float(delta_dot - prev_delta_dot) ** 2
         # Acceleration smoothness should not prevent "getting going" from rest; scale by speed.
         v_scale = (float(v_next) / float(self.model.v_max_m_s)) ** 2
         reward -= self.reward_k_a * float(a - prev_a) ** 2 * float(v_scale)
+        reward -= self.reward_k_jerk_a * float(a - prev_a) ** 2
         # Curvature / large steering penalty
         reward -= self.reward_k_kappa * float(math.tan(delta_next) ** 2)
         # Clearance-based safety shaping. Skip when already in collision to avoid compounding huge penalties.
@@ -1416,6 +1445,10 @@ class AMRBicycleEnv(gym.Env):
         # Markov: the *next* state carries previous action = action taken now.
         self._prev_delta_dot = float(delta_dot)
         self._prev_a = float(a)
+        if int(self.obs_control_history_len) > 0:
+            history = list(self._control_history[: int(self.obs_control_history_len)])
+            history.insert(0, (float(delta_dot), float(a)))
+            self._control_history = history[: int(self.obs_control_history_len)]
 
         obs = self._observe()
         info = {
@@ -2316,6 +2349,8 @@ class AMRBicycleEnv(gym.Env):
         v_n = float(self._v_m_s) / float(self.model.v_max_m_s)
         delta_lim = float(self.model.delta_max_rad)
         delta_n = 0.0 if abs(delta_lim) < 1e-9 else float(self._delta_rad) / float(delta_lim)
+        delta_dot_lim = float(self.model.delta_dot_max_rad_s)
+        a_lim = float(self.model.a_max_m_s2)
 
         alpha_n = float(self._goal_relative_angle_rad()) / math.pi
         od01 = min(self.od_cap_m, max(0.0, float(self._last_od_m))) / float(self.od_cap_m)
@@ -2331,12 +2366,21 @@ class AMRBicycleEnv(gym.Env):
         v_n = float(np.clip(v_n, -1.0, 1.0))
         delta_n = float(np.clip(delta_n, -1.0, 1.0))
         alpha_n = float(np.clip(alpha_n, -1.0, 1.0))
+        scalars = [ax_n, ay_n, gx_n, gy_n, sin_psi, cos_psi, v_n, delta_n, alpha_n, od_n]
+        if int(self.obs_control_history_len) > 0:
+            # Latest controls first: [u_{t-1}, u_{t-2}, ...].
+            history = list(self._control_history[: int(self.obs_control_history_len)])
+            if len(history) < int(self.obs_control_history_len):
+                history.extend([(0.0, 0.0)] * (int(self.obs_control_history_len) - len(history)))
+            for dd_hist, a_hist in history:
+                dd_n = 0.0 if abs(delta_dot_lim) < 1e-9 else float(dd_hist) / float(delta_dot_lim)
+                a_n = 0.0 if abs(a_lim) < 1e-9 else float(a_hist) / float(a_lim)
+                scalars.append(float(np.clip(dd_n, -1.0, 1.0)))
+                scalars.append(float(np.clip(a_n, -1.0, 1.0)))
         obs = np.concatenate(
             [
-                np.array(
-                    [ax_n, ay_n, gx_n, gy_n, sin_psi, cos_psi, v_n, delta_n, alpha_n, od_n],
-                    dtype=np.float32,
-                ),
+                # `scalars` already includes optional control history.
+                np.array(scalars, dtype=np.float32),
                 self._observe_occ_flat(),
             ]
         )

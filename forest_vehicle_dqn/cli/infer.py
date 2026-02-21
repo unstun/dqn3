@@ -1088,6 +1088,24 @@ def build_parser() -> argparse.ArgumentParser:
             "Forest-only: symmetric action-grid shaping power (1.0=linear; >1.0 gives denser levels near 0)."
         ),
     )
+    ap.add_argument(
+        "--forest-obs-include-prev-controls",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help=(
+            "Forest-only: append previous control commands (prev delta_dot / prev accel) to observation scalars. "
+            "Must match the training-time observation schema of the loaded checkpoint."
+        ),
+    )
+    ap.add_argument(
+        "--forest-obs-control-history-len",
+        type=int,
+        default=0,
+        help=(
+            "Forest-only: number of previous control steps appended to observation scalars (2 per step). "
+            "When >0, overrides the legacy --forest-obs-include-prev-controls boolean."
+        ),
+    )
     ap.add_argument("--cell-size", type=float, default=1.0, help="Grid cell size in meters.")
     ap.add_argument(
         "--device",
@@ -1820,6 +1838,8 @@ def main(argv: list[str] | None = None) -> int:
                 action_delta_dot_bins=int(args.forest_action_delta_dot_bins),
                 action_accel_bins=int(args.forest_action_accel_bins),
                 action_grid_power=float(args.forest_action_grid_power),
+                obs_include_prev_controls=bool(getattr(args, "forest_obs_include_prev_controls", False)),
+                obs_control_history_len=int(getattr(args, "forest_obs_control_history_len", 0)),
             )
             cell_size_m = 0.1
             diag_m = max(1e-6, float(getattr(env, "_diag_m", 1.0)))
