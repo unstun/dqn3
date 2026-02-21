@@ -1029,6 +1029,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="Forest-only: positional tolerance (meters) to count as 'at goal'.",
     )
     ap.add_argument(
+        "--goal-terminal-tolerance-m",
+        type=float,
+        default=0.5,
+        help=(
+            "Forest-only: stricter positional tolerance (meters) for terminal success. "
+            "Must be <= --goal-tolerance-m."
+        ),
+    )
+    ap.add_argument(
         "--goal-angle-tolerance-deg",
         type=float,
         default=180.0,
@@ -1812,6 +1821,7 @@ def main(argv: list[str] | None = None) -> int:
                 n_sectors=args.n_sectors,
                 obs_map_size=int(args.obs_map_size),
                 goal_tolerance_m=float(args.goal_tolerance_m),
+                goal_terminal_tolerance_m=float(args.goal_terminal_tolerance_m),
                 goal_angle_tolerance_deg=float(args.goal_angle_tolerance_deg),
                 goal_stop_speed_m_s=float(args.goal_stop_speed_m_s),
                 goal_stop_delta_deg=float(args.goal_stop_delta_deg),

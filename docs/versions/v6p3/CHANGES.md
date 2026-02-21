@@ -490,3 +490,19 @@
 - infer：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151`
 - infer run.json：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151/configs/run.json`
 - kpi：`runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151/table2_kpis_mean_raw.csv`
+
+## 2026-02-21（SSH-first）iter45 单模块续跑（终点判定拆分，infer-only）
+
+### 新增复现配置
+- `configs/repro_20260221_goal_terminal_tolerance_module_v1.json`
+
+### 单模块改动（old -> new）
+- `forest_vehicle_dqn/env.py`：将“近目标区域”与“终点成功判定”拆分：`goal_tolerance_m` 保留用于近目标塑形，新增 `goal_terminal_tolerance_m=0.5` 仅用于终点成功判定。
+- `forest_vehicle_dqn/cli/train.py`：新增 `--goal-terminal-tolerance-m`（终点成功判定位置阈值）并传递到环境构造参数。
+- `forest_vehicle_dqn/cli/infer.py`：新增 `--goal-terminal-tolerance-m` 并传递到环境构造参数。
+- `configs/v6p3.json`：在 `train/infer` 两段显式写入 `goal_terminal_tolerance_m: 0.5`。
+
+### 新增 run（已从 `ubuntu-zzh` 同步到本地）
+- infer：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720`
+- infer run.json：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/configs/run.json`
+- kpi：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/table2_kpis_mean_raw.csv`

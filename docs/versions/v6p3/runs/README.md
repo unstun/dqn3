@@ -801,3 +801,23 @@
   - long：`ΔSR=-0.200, ΔLen=-0.8253, ΔTime=-0.1650, ΔCurv=+0.017628`
   - failure_reason（CNN-DDQN）：short `reached=5`；mid `reached=5`；long `reached=4, collision=1`
   - 对照结论：相比 iter40（`forest_adm_horizon=40`），iter44（`forest_adm_horizon=35`）short/mid/long 曲率均回退，mid 时间回退到 `+0.7100`，long 成功率下降到 `0.8`，未通过门槛。
+
+## 38. 2026-02-21 SSH-first 单模块 iter45（终点判定拆分，infer-only，runs=5，short/long）
+
+### 38.1 远端命令（`ubuntu-zzh`）
+- self-check：
+  - `ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check"'`
+- infer：
+  - `ssh ubuntu-zzh 'bash -lc "cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260221_goal_terminal_tolerance_module_v1 --models runs/v6p3_smoke_ssh_ubuntu_zzh_20260219/train_20260220_110242/models"'`
+
+### 38.2 已同步本地 run 路径
+- infer：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720`
+- infer run.json：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/configs/run.json`
+- kpi：`runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/table2_kpis_mean_raw.csv`
+
+### 38.3 结果登记（keep/drop）
+- iter45-goal-terminal-split：`drop`
+  - short：`ΔSR=-0.800, ΔLen=-3.8650, ΔTime=-2.1700, ΔCurv=-0.068477`
+  - long：`ΔSR=-0.800, ΔLen=+22.1077, ΔTime=+18.9200, ΔCurv=+0.145456`
+  - failure_reason（CNN-DDQN）：short `reached=1, timeout=4`；long `reached=1, timeout=4`
+  - 对照结论：拆分终点判定后 short/long 成功率都降到 `0.2`；long 的长度、时间、曲率均明显劣于 Hybrid，未通过门槛。

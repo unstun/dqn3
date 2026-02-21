@@ -64,6 +64,7 @@
 - `[KEEP-REPRO]` `configs/repro_20260219_cnn_ddqn_vs_hybrid_astar_mpc_rlfav_pairs_v1.json`
 - `[KEEP-REPRO]` `configs/repro_20260219_forest_a_pairs_short20_rlfav_v1.json`
 - `[KEEP-REPRO]` `configs/repro_20260219_forest_a_pairs_long20_rlfav_v1.json`
+- `[DROP-RESULT]` `configs/repro_20260221_goal_terminal_tolerance_module_v1.json`（终点判定模块拆分复评，short/long 成功率降至 `0.2`）
 - `[HOLD-HISTORY]` `configs/repro_20260219_hardcore_cnn_ddqn_smoke_*.json`
 - `[DROP-RESULT]` `configs/repro_20260220_*.json`（对应 iter6+ 单变量链路，文档结论均为 drop）
 - `[DROP-RESULT]` `configs/repro_20260221_*.json`（对应 iter41+ 与后续 infer-only 复评，文档结论均为 drop）
