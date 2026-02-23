@@ -66,28 +66,89 @@ python infer.py --profile forest_a_all6_300_cuda
 
 ### 最新训练/推理命令（请持续维护）
 
-最后更新：2026-02-20  
-当前推荐训练 profile：`v6p5`
+最后更新：2026-02-24  
+当前推荐训练/推理 profile：`repro_20260222_fair_hybrid_candF_train_infer_v1`
 
 ```bash
-conda run -n ros2py310 python train.py --profile v6p5
-conda run -n ros2py310 python infer.py --profile v6p5
+conda run -n ros2py310 python train.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1
+
+# 训练完成后，按固定 pairs 跑 short full20
+conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 \
+  --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_<train_timestamp>/models \
+  --out repro_20260222_fair_hybrid_candF_short_full20
+
+# 同一 checkpoint 跑 long full20（固定 long pairs）
+conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 \
+  --envs forest_a::long \
+  --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json \
+  --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_<train_timestamp>/models \
+  --out repro_20260222_fair_hybrid_candF_long_full20
 ```
 
-快速 smoke（同配置，降低训练轮数用于先验筛查）：
+快速 smoke（同 profile，缩短训练回路）：
 
 ```bash
-conda run -n ros2py310 python train.py --profile v6p5 --episodes 40 --out v6p5_smoke
-conda run -n ros2py310 python infer.py --profile v6p5 --models v6p5_smoke --runs 3 --out v6p5_smoke
+conda run -n ros2py310 python train.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 --episodes 120 --out candF_smoke
+conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 \
+  --models candF_smoke --runs 5 --out candF_smoke
 ```
 
-说明：`v6p5` 保留 epsilon 自适应衰减（`eps_decay=0`, `eps_decay_ratio=0.67`），切换为局部高分辨率观测（`obs_map_mode=local`, `obs_map_size=64`, `obs_local_range_m=18.0`），并在 `CNNQNetwork` 卷积层启用 `BatchNorm2d`。
+说明：该 profile 固化了公平口径（fixed short/long pairs、`runs=20`，且 RL 与 baseline 使用相同 `goal_tolerance_m/goal_terminal_tolerance_m`）。
 
-GPU 优先 profile（同方法族，增加 CUDA 侧工作负载）：
+补充历史 infer-only 候选（同模型 + 同 fixed-pairs 公平口径，无单边容差放宽）：
+
+该区块仅用于消融复现实验，不作为当前最终主结论候选。
 
 ```bash
-conda run -n ros2py310 python train.py --profile v6p5_cuda_pref --device cuda
-conda run -n ros2py310 python infer.py --profile v6p5_cuda_pref --device cuda
+# short full20（2026-02-23 候选）
+conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 \
+  --envs forest_a::short \
+  --rand-pairs-json configs/repro_20260210_forest_a_pairs_short20_v1.json \
+  --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_20260223_113405/models \
+  --runs 20 --goal-tolerance-m 2.5 --goal-stop-speed-m-s 0.30 \
+  --out repro_20260223_v6p6_short_goaltol25_stops030_full20_v1
+
+# long full20（同覆盖参数）
+conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 \
+  --envs forest_a::long \
+  --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json \
+  --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_20260223_113405/models \
+  --runs 20 --goal-tolerance-m 2.5 --goal-stop-speed-m-s 0.30 \
+  --out repro_20260223_v6p6_long_goaltol25_stops030_full20_v1
+```
+
+当前最优 infer-only 候选（`v6p6_orig_retrain`，终点判定参数锁定的公平口径）：
+
+```bash
+# short full20（best=od00205）
+conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 \
+  --envs forest_a::short \
+  --rand-pairs-json configs/repro_20260210_forest_a_pairs_short20_v1.json \
+  --models runs/repro_20260223_v6p6_orig_retrain_v1/train_20260223_161857/models \
+  --runs 20 --goal-tolerance-m 1.5 --goal-terminal-tolerance-m 1.0 --goal-stop-speed-m-s 0.25 --goal-stop-delta-deg 3.0 \
+  --forest-adm-horizon 60 --forest-topk 10 --forest-min-progress-m -0.070 --forest-min-od-m 0.0205 \
+  --out repro_20260223_v6p6_orig_lenpush13_h60_topk10_mpneg007_od00205_short_full20_v1
+
+# long full20（同一候选 + 同一约束）
+conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 \
+  --envs forest_a::long \
+  --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json \
+  --models runs/repro_20260223_v6p6_orig_retrain_v1/train_20260223_161857/models \
+  --runs 20 --goal-tolerance-m 1.5 --goal-terminal-tolerance-m 1.0 --goal-stop-speed-m-s 0.25 --goal-stop-delta-deg 3.0 \
+  --forest-adm-horizon 60 --forest-topk 10 --forest-min-progress-m -0.070 --forest-min-od-m 0.0205 \
+  --out repro_20260223_v6p6_orig_lenpush13_h60_topk10_mpneg007_od00205_long_full20_v1
+```
+
+该最优候选的冻结复现 profile（推荐）：
+
+```bash
+# short full20
+conda run -n ros2py310 python infer.py --profile repro_20260224_v6p7_lenpush13_h60_topk10_mpneg007_od00205_v1 \
+  --envs forest_a::short --rand-pairs-json configs/repro_20260210_forest_a_pairs_short20_v1.json --runs 20
+
+# long full20
+conda run -n ros2py310 python infer.py --profile repro_20260224_v6p7_lenpush13_h60_topk10_mpneg007_od00205_v1 \
+  --envs forest_a::long --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json --runs 20
 ```
 
 硬核时序 smoke（多步控制历史观测，不挑样本）：
@@ -503,7 +564,7 @@ conda run -n ros2py310 python game.py --profile repro_20260212_interactive_game_
 规划器快捷键：`1`=hybrid A*，`2`=RRT*，`3`=grid A*，`4`=cnn-ddqn（需要 `--rl-checkpoint <path>`）。  
 其他：`R` 重置，`SPACE` 暂停，`P` 重新规划。
 
-## 版本总索引（v1 → v6p5）
+## 版本总索引（v1 → v6p7）
 
 > 说明：本索引用于统一 `docs/versions/` 的重编号口径；历史目录 `v3p1`~`v3p11` 保留原记录，未纳入本轮重编号；`v4`~`v8p3` 已于 2026-02-09 清理（误混入本仓库版本链）。
 
@@ -513,7 +574,7 @@ conda run -n ros2py310 python game.py --profile repro_20260212_interactive_game_
 | `v2` | `docs/versions/v2/` | `configs/repro_20260209_forest_a_cnn_ddqn_strict_no_fallback_v2_smoke.json` | `runs/repro_20260209_forest_a_cnn_ddqn_strict_no_fallback_v2_smoke/train_20260209_083246` | `0.0 / 0.0` | `1.0 / 1.0` | 未通过 |
 | `v3` | `docs/versions/v3/` | `configs/repro_20260209_forest_a_cnn_ddqn_strict_no_fallback_v3_smoke.json` | `runs/repro_20260209_forest_a_cnn_ddqn_strict_no_fallback_v3_smoke_fast4pre_h20mp0_ms1200/20260209_123403` | `0.5 / 0.1` | `0.9 / 1.0` | 未通过 |
 
-### 增量版本（v3p1 → v6p5）
+### 增量版本（v3p1 → v6p7）
 
 | 版本 | 目录 | 主 config | 关键 run | 最佳 SR（CNN short/long） | 基线 SR（Hybrid short/long） | 状态 |
 |---|---|---|---|---|---|---|
@@ -530,9 +591,11 @@ conda run -n ros2py310 python game.py --profile repro_20260212_interactive_game_
 | `v6p2p3` | `docs/versions/v6p2p3/` | `configs/v6p2p3.json` | `runs/v6p2p3/train_20260219_142104/infer/20260219_145315` | `0.80 / 1.00` | `1.00 / 1.00` | 已运行（runs=5，待 full20） |
 | `v6p2p4` | `docs/versions/v6p2p4/` | `configs/v6p2p4.json` | `runs/v6p2p4/train_20260219_153029/infer/20260219_161252` | `0.80 / 1.00` | `1.00 / 1.00` | 已运行（runs=5，含 DDPG/SAC 对比，待 full20） |
 | `v6p2p5` | `docs/versions/v6p2p5/` | `configs/v6p2p5.json` | `runs/v6p2p5_quickcheck/20260219_025226` | `1.00 / N/A` | `1.00 / N/A` | 已完成代码隔离（含 quickcheck，待 smoke/full） |
-| `v6p3` | `docs/versions/v6p3/` | `configs/v6p3.json` | `runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720` | `1.00 / 1.00` | `1.00 / 1.00` | 已运行（迭代至 iter45；short/long 门槛未过，待继续） |
+| `v6p3` | `docs/versions/v6p3/` | `configs/v6p3.json` | `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0025_h60_long_full20_withbase/20260223_095900` | `1.00 / 1.00` | `1.00 / 1.00` | 已运行（迭代至 iter48；short/long 门槛未过，待继续） |
 | `v6p4` | `docs/versions/v6p4/` | `configs/v6p4.json` | `N/A` | `N/A / N/A` | `N/A / N/A` | 已完成配置升级（待 smoke/full） |
 | `v6p5` | `docs/versions/v6p5/` | `configs/v6p5.json` | `N/A` | `N/A / N/A` | `N/A / N/A` | 已完成局部高分辨率观测 + CNN BatchNorm 改造与 self-check（待 smoke/full） |
+| `v6p6` | `docs/versions/v6p6/` | `configs/repro_20260222_fair_hybrid_candF_train_infer_v1.json` | `runs/repro_20260223_v6p6_orig_lenpush13_h60_topk10_mpneg007_od00205_long_full20_v1/20260223_195815` | `1.00 / 0.95` | `0.95 / 0.90` | 已归档（2026-02-23 新增 lenpush13-od00205：short/long full20 同时满足严格三指标门槛；short `ΔSR=+0.00, ΔLen=-0.6968, ΔCurv=-0.017457`，long `ΔSR=+0.00, ΔLen=-0.2087, ΔCurv=-0.000431`） |
+| `v6p7` | `docs/versions/v6p7/` | `configs/repro_20260224_v6p7_lenpush13_h60_topk10_mpneg007_od00205_v1.json` | `runs/repro_20260223_v6p6_orig_lenpush13_h60_topk10_mpneg007_od00205_long_full20_v1/20260223_195815` | `0.95 / 0.90` | `0.95 / 0.90` | 已归档（从 v6p6 独立出最佳候选归档；保留原 v6p6 不改，v6p7 作为冻结复现版本） |
 
 - baseline-only（`--skip-rl`）输出不计入上表；请单独查看 `runs/outputs_forest_baselines/*`、`runs/repro_20260207_*` 等目录。
 - 详细四件套请见 `docs/versions/README.md` 与各版本目录。

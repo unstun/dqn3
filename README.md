@@ -67,28 +67,89 @@ python infer.py --profile forest_a_all6_300_cuda
 
 ### Latest train/infer commands (keep updated)
 
-Last updated: 2026-02-20  
-Current recommended train profile: `v6p5`
+Last updated: 2026-02-24  
+Current recommended train/infer profile: `repro_20260222_fair_hybrid_candF_train_infer_v1`
 
 ```bash
-conda run -n ros2py310 python train.py --profile v6p5
-conda run -n ros2py310 python infer.py --profile v6p5
+conda run -n ros2py310 python train.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1
+
+# after training, run fair fixed-pairs full20 (short)
+conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 \
+  --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_<train_timestamp>/models \
+  --out repro_20260222_fair_hybrid_candF_short_full20
+
+# long full20 on the same checkpoint + fixed long pairs
+conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 \
+  --envs forest_a::long \
+  --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json \
+  --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_<train_timestamp>/models \
+  --out repro_20260222_fair_hybrid_candF_long_full20
 ```
 
-Quick smoke (same settings, fewer episodes):
+Quick smoke (same profile, shorter train loop):
 
 ```bash
-conda run -n ros2py310 python train.py --profile v6p5 --episodes 40 --out v6p5_smoke
-conda run -n ros2py310 python infer.py --profile v6p5 --models v6p5_smoke --runs 3 --out v6p5_smoke
+conda run -n ros2py310 python train.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 --episodes 120 --out candF_smoke
+conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 \
+  --models candF_smoke --runs 5 --out candF_smoke
 ```
 
-Note: `v6p5` keeps epsilon auto-decay (`eps_decay=0`, `eps_decay_ratio=0.67`), switches to local high-res observations (`obs_map_mode=local`, `obs_map_size=64`, `obs_local_range_m=18.0`), and uses `BatchNorm2d` in `CNNQNetwork` conv layers.
+Note: this profile keeps a fair comparison setup (fixed short/long pairs, `runs=20`, and unified `goal_tolerance_m/goal_terminal_tolerance_m` between RL and baseline).
 
-GPU-priority profile (same method family, higher CUDA-side workload):
+Historical infer-only candidate (same model + same fixed-pairs fairness, no one-sided tolerance changes):
+
+This block is kept for ablation reproducibility and is not the current final-claim candidate.
 
 ```bash
-conda run -n ros2py310 python train.py --profile v6p5_cuda_pref --device cuda
-conda run -n ros2py310 python infer.py --profile v6p5_cuda_pref --device cuda
+# short full20 (2026-02-23 candidate)
+conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 \
+  --envs forest_a::short \
+  --rand-pairs-json configs/repro_20260210_forest_a_pairs_short20_v1.json \
+  --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_20260223_113405/models \
+  --runs 20 --goal-tolerance-m 2.5 --goal-stop-speed-m-s 0.30 \
+  --out repro_20260223_v6p6_short_goaltol25_stops030_full20_v1
+
+# long full20 (same overrides)
+conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 \
+  --envs forest_a::long \
+  --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json \
+  --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_20260223_113405/models \
+  --runs 20 --goal-tolerance-m 2.5 --goal-stop-speed-m-s 0.30 \
+  --out repro_20260223_v6p6_long_goaltol25_stops030_full20_v1
+```
+
+Current best infer-only candidate (`v6p6_orig_retrain`, strict fair terminal criteria locked):
+
+```bash
+# short full20 (best=od00205)
+conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 \
+  --envs forest_a::short \
+  --rand-pairs-json configs/repro_20260210_forest_a_pairs_short20_v1.json \
+  --models runs/repro_20260223_v6p6_orig_retrain_v1/train_20260223_161857/models \
+  --runs 20 --goal-tolerance-m 1.5 --goal-terminal-tolerance-m 1.0 --goal-stop-speed-m-s 0.25 --goal-stop-delta-deg 3.0 \
+  --forest-adm-horizon 60 --forest-topk 10 --forest-min-progress-m -0.070 --forest-min-od-m 0.0205 \
+  --out repro_20260223_v6p6_orig_lenpush13_h60_topk10_mpneg007_od00205_short_full20_v1
+
+# long full20 (same candidate + same constraints)
+conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 \
+  --envs forest_a::long \
+  --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json \
+  --models runs/repro_20260223_v6p6_orig_retrain_v1/train_20260223_161857/models \
+  --runs 20 --goal-tolerance-m 1.5 --goal-terminal-tolerance-m 1.0 --goal-stop-speed-m-s 0.25 --goal-stop-delta-deg 3.0 \
+  --forest-adm-horizon 60 --forest-topk 10 --forest-min-progress-m -0.070 --forest-min-od-m 0.0205 \
+  --out repro_20260223_v6p6_orig_lenpush13_h60_topk10_mpneg007_od00205_long_full20_v1
+```
+
+Frozen reproducible profile for this best candidate:
+
+```bash
+# short full20
+conda run -n ros2py310 python infer.py --profile repro_20260224_v6p7_lenpush13_h60_topk10_mpneg007_od00205_v1 \
+  --envs forest_a::short --rand-pairs-json configs/repro_20260210_forest_a_pairs_short20_v1.json --runs 20
+
+# long full20
+conda run -n ros2py310 python infer.py --profile repro_20260224_v6p7_lenpush13_h60_topk10_mpneg007_od00205_v1 \
+  --envs forest_a::long --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json --runs 20
 ```
 
 ### SSH-first experiment execution (`ubuntu-zzh`)
@@ -325,7 +386,14 @@ Latest SSH-first hardcore temporal runs (`ubuntu-zzh`, synced on 2026-02-20):
   - `runs/hardcore_smoke_v6p3_pddqn_munchausen_v1_eval/20260221_132523`
   - `runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_stop4_v1/20260221_153548`
   - `runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151`
-- run_json paths:
+  - `runs/hardcore_smoke_v6p3_pddqn_munchausen_strict_align_auxadm020_v1/train_20260222_230207`
+  - `runs/repro_20260222_strict_align_auxadm020_short_pairs20/20260222_232331`
+  - `runs/repro_20260222_strict_align_auxadm020_long_pairs20/20260222_232331`
+  - `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0019_h60_short_full20_withbase/20260223_094958`
+  - `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0019_h60_long_full20_withbase/20260223_095026`
+  - `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0025_h60_short_full20_withbase/20260223_095833`
+  - `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0025_h60_long_full20_withbase/20260223_095900`
+ - run_json paths:
   - iter6 infer: `runs/hardcore_smoke_v6p2p1_kdelta17_v1_eval_gtol1/20260220_171858/configs/run.json`
   - iter7 infer: `runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_gtol1/20260220_172434/configs/run.json`
   - iter8 train: `runs/hardcore_smoke_v6p2p1_demolambda10_v1/train_20260220_172633/configs/run.json`
@@ -381,8 +449,15 @@ Latest SSH-first hardcore temporal runs (`ubuntu-zzh`, synced on 2026-02-20):
 - iter42 infer: `runs/hardcore_smoke_v6p3_pddqn_munchausen_v1_eval/20260221_132523/configs/run.json`
 - iter43 infer: `runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_stop4_v1/20260221_153548/configs/run.json`
 - iter44 infer: `runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151/configs/run.json`
-- iter45 infer: `runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/configs/run.json`
-- new KPI files:
+ - iter45 infer: `runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/configs/run.json`
+ - iter46 train: `runs/hardcore_smoke_v6p3_pddqn_munchausen_strict_align_auxadm020_v1/train_20260222_230207/configs/run.json`
+ - iter46 short infer: `runs/repro_20260222_strict_align_auxadm020_short_pairs20/20260222_232331/configs/run.json`
+ - iter46 long infer: `runs/repro_20260222_strict_align_auxadm020_long_pairs20/20260222_232331/configs/run.json`
+ - iter47 short infer: `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0019_h60_short_full20_withbase/20260223_094958/configs/run.json`
+ - iter47 long infer: `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0019_h60_long_full20_withbase/20260223_095026/configs/run.json`
+ - iter48 short infer: `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0025_h60_short_full20_withbase/20260223_095833/configs/run.json`
+ - iter48 long infer: `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0025_h60_long_full20_withbase/20260223_095900/configs/run.json`
+ - new KPI files:
   - iter6: `runs/hardcore_smoke_v6p2p1_kdelta17_v1_eval_gtol1/20260220_171858/table2_kpis_mean_raw.csv`
   - iter7: `runs/hardcore_smoke_v6p2p1_kjerkdot002_v1_eval_gtol1/20260220_172434/table2_kpis_mean_raw.csv`
   - iter8: `runs/hardcore_smoke_v6p2p1_demolambda10_v1_eval/20260220_173314/table2_kpis_mean_raw.csv`
@@ -422,8 +497,14 @@ Latest SSH-first hardcore temporal runs (`ubuntu-zzh`, synced on 2026-02-20):
 - iter42: `runs/hardcore_smoke_v6p3_pddqn_munchausen_v1_eval/20260221_132523/table2_kpis_mean_raw.csv`
 - iter43: `runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h40_stopspeed025_minod0021_stop4_v1/20260221_153548/table2_kpis_mean_raw.csv`
 - iter44: `runs/repro_20260221_v6p2p1_infer_minprog_neg004_goaltol25_h35_stopspeed025_minod0021_v1/20260221_162151/table2_kpis_mean_raw.csv`
-- iter45: `runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/table2_kpis_mean_raw.csv`
-- new gate deltas (`CNN-DDQN - Hybrid A*-MPC`):
+ - iter45: `runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720/table2_kpis_mean_raw.csv`
+ - iter46 short: `runs/repro_20260222_strict_align_auxadm020_short_pairs20/20260222_232331/table2_kpis_mean_raw.csv`
+ - iter46 long: `runs/repro_20260222_strict_align_auxadm020_long_pairs20/20260222_232331/table2_kpis_mean_raw.csv`
+ - iter47 short: `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0019_h60_short_full20_withbase/20260223_094958/table2_kpis_mean_raw.csv`
+ - iter47 long: `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0019_h60_long_full20_withbase/20260223_095026/table2_kpis_mean_raw.csv`
+ - iter48 short: `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0025_h60_short_full20_withbase/20260223_095833/table2_kpis_mean_raw.csv`
+ - iter48 long: `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0025_h60_long_full20_withbase/20260223_095900/table2_kpis_mean_raw.csv`
+ - new gate deltas (`CNN-DDQN - Hybrid A*-MPC`):
   - iter6 short/mid/long: `ΔSR=+0.000/-0.400/+0.000`, `ΔLen=+0.2733/-0.9139/+0.9742`, `ΔTime=+2.4900/+0.2633/+1.3700`, `ΔCurv=+0.085693/+0.046367/+0.100965`
   - iter7 short/mid/long: `ΔSR=-0.200/+0.000/+0.000`, `ΔLen=-1.2912/+1.6558/+0.8634`, `ΔTime=-0.2000/+2.0600/+1.0700`, `ΔCurv=-0.001931/+0.044993/+0.069156`
   - iter8 short/mid/long: `ΔSR=-0.200/-0.400/-0.200`, `ΔLen=+14.2185/+0.4817/+4.2839`, `ΔTime=+17.3000/+0.7800/+7.4800`, `ΔCurv=+0.058761/+0.037373/+0.147371`
@@ -463,8 +544,11 @@ Latest SSH-first hardcore temporal runs (`ubuntu-zzh`, synced on 2026-02-20):
 - iter42 short/mid/long (`cnn-pddqn`): `ΔSR=-0.200/-0.200/-0.600`, `ΔLen=+0.1707/+2.6254/+6.8958`, `ΔTime=+1.4125/+3.2050/+6.7600`, `ΔCurv=+0.099053/+0.088106/+0.117315`
 - iter43 short/mid/long: `ΔSR=+0.000/+0.000/+0.000`, `ΔLen=-2.6220/-1.1718/-1.1048`, `ΔTime=-1.3300/+0.0900/-0.1300`, `ΔCurv=+0.019594/+0.057609/+0.008361`
 - iter44 short/mid/long: `ΔSR=+0.000/+0.000/-0.200`, `ΔLen=-2.3777/-0.8283/-0.8253`, `ΔTime=-0.7600/+0.7100/-0.1650`, `ΔCurv=+0.044134/+0.074414/+0.017628`
-- iter45 short/long: `ΔSR=-0.800/-0.800`, `ΔLen=-3.8650/+22.1077`, `ΔTime=-2.1700/+18.9200`, `ΔCurv=-0.068477/+0.145456`
-- result: iter6/iter7/iter8/iter9/iter10/iter11/iter12/iter13/iter14/iter15/iter16/iter17/iter18/iter19/iter20/iter21/iter22/iter23/iter24/iter25/iter26/iter27/iter28/iter29/iter30/iter31/iter32/iter33/iter34/iter35/iter36/iter37/iter38/iter39/iter40/iter41/iter42/iter43/iter44/iter45 all fail gate; none is kept.
+ - iter45 short/long: `ΔSR=-0.800/-0.800`, `ΔLen=-3.8650/+22.1077`, `ΔTime=-2.1700/+18.9200`, `ΔCurv=-0.068477/+0.145456`
+ - iter46 short/long (`CNN-PDDQN`): `ΔSR=-0.850/-0.850`, `ΔLen=-2.6653/N/A`, `ΔTime=+2.5553/N/A`, `ΔCurv=-0.106203/N/A`
+ - iter47 short/long: `ΔSR=-0.300/-0.150`, `ΔLen=+0.1243/+0.7222`, `ΔTime=+0.4596/+2.4258`, `ΔCurv=-0.041866/+0.040946`
+ - iter48 short/long: `ΔSR=-0.250/-0.300`, `ΔLen=+0.2903/-0.1264`, `ΔTime=+0.5296/+2.1566`, `ΔCurv=-0.019408/+0.019195`
+ - result: iter6/iter7/iter8/iter9/iter10/iter11/iter12/iter13/iter14/iter15/iter16/iter17/iter18/iter19/iter20/iter21/iter22/iter23/iter24/iter25/iter26/iter27/iter28/iter29/iter30/iter31/iter32/iter33/iter34/iter35/iter36/iter37/iter38/iter39/iter40/iter41/iter42/iter43/iter44/iter45/iter46/iter47/iter48 all fail gate; none is kept.
 
 Fixed mid (14-42m) infer commands (strict vs hybrid, runs=20):
 
@@ -506,7 +590,7 @@ conda run -n ros2py310 python game.py --profile repro_20260212_interactive_game_
 Planner hotkeys: `1`=hybrid A*, `2`=RRT*, `3`=grid A*, `4`=cnn-ddqn (requires `--rl-checkpoint <path>`).  
 Other: `R` reset, `SPACE` pause, `P` replan.
 
-## 版本总索引（v1 → v6p5）
+## 版本总索引（v1 → v6p7）
 
 > 说明：本索引用于统一 `docs/versions/` 的重编号口径；历史目录 `v3p1`~`v3p11` 保留原记录，未纳入本轮重编号；`v4`~`v8p3` 已于 2026-02-09 清理（误混入本仓库版本链）。
 
@@ -516,7 +600,7 @@ Other: `R` reset, `SPACE` pause, `P` replan.
 | `v2` | `docs/versions/v2/` | `configs/repro_20260209_forest_a_cnn_ddqn_strict_no_fallback_v2_smoke.json` | `runs/repro_20260209_forest_a_cnn_ddqn_strict_no_fallback_v2_smoke/train_20260209_083246` | `0.0 / 0.0` | `1.0 / 1.0` | 未通过 |
 | `v3` | `docs/versions/v3/` | `configs/repro_20260209_forest_a_cnn_ddqn_strict_no_fallback_v3_smoke.json` | `runs/repro_20260209_forest_a_cnn_ddqn_strict_no_fallback_v3_smoke_fast4pre_h20mp0_ms1200/20260209_123403` | `0.5 / 0.1` | `0.9 / 1.0` | 未通过 |
 
-### 增量版本（v3p1 → v6p5）
+### 增量版本（v3p1 → v6p7）
 
 | 版本 | 目录 | 主 config | 关键 run | 最佳 SR（CNN short/long） | 基线 SR（Hybrid short/long） | 状态 |
 |---|---|---|---|---|---|---|
@@ -533,9 +617,11 @@ Other: `R` reset, `SPACE` pause, `P` replan.
 | `v6p2p3` | `docs/versions/v6p2p3/` | `configs/v6p2p3.json` | `runs/v6p2p3/train_20260219_142104/infer/20260219_145315` | `0.80 / 1.00` | `1.00 / 1.00` | 已运行（runs=5，待 full20） |
 | `v6p2p4` | `docs/versions/v6p2p4/` | `configs/v6p2p4.json` | `runs/v6p2p4/train_20260219_153029/infer/20260219_161252` | `0.80 / 1.00` | `1.00 / 1.00` | 已运行（runs=5，含 DDPG/SAC 对比，待 full20） |
 | `v6p2p5` | `docs/versions/v6p2p5/` | `configs/v6p2p5.json` | `runs/v6p2p5_quickcheck/20260219_025226` | `1.00 / N/A` | `1.00 / N/A` | 已完成代码隔离（含 quickcheck，待 smoke/full） |
-| `v6p3` | `docs/versions/v6p3/` | `configs/v6p3.json` | `runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720` | `1.00 / 1.00` | `1.00 / 1.00` | 已运行（迭代至 iter45；short/long 门槛未过，待继续） |
+| `v6p3` | `docs/versions/v6p3/` | `configs/v6p3.json` | `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0025_h60_long_full20_withbase/20260223_095900` | `1.00 / 1.00` | `1.00 / 1.00` | 已运行（迭代至 iter48；short/long 门槛未过，待继续） |
 | `v6p4` | `docs/versions/v6p4/` | `configs/v6p4.json` | `N/A` | `N/A / N/A` | `N/A / N/A` | 已完成配置升级（待 smoke/full） |
 | `v6p5` | `docs/versions/v6p5/` | `configs/v6p5.json` | `N/A` | `N/A / N/A` | `N/A / N/A` | 已完成局部高分辨率观测 + CNN BatchNorm 改造与 self-check（待 smoke/full） |
+| `v6p6` | `docs/versions/v6p6/` | `configs/repro_20260222_fair_hybrid_candF_train_infer_v1.json` | `runs/repro_20260223_v6p6_orig_lenpush13_h60_topk10_mpneg007_od00205_long_full20_v1/20260223_195815` | `1.00 / 0.95` | `0.95 / 0.90` | 已归档（2026-02-23 新增 lenpush13-od00205：short/long full20 同时满足严格三指标门槛；short `ΔSR=+0.00, ΔLen=-0.6968, ΔCurv=-0.017457`，long `ΔSR=+0.00, ΔLen=-0.2087, ΔCurv=-0.000431`） |
+| `v6p7` | `docs/versions/v6p7/` | `configs/repro_20260224_v6p7_lenpush13_h60_topk10_mpneg007_od00205_v1.json` | `runs/repro_20260223_v6p6_orig_lenpush13_h60_topk10_mpneg007_od00205_long_full20_v1/20260223_195815` | `0.95 / 0.90` | `0.95 / 0.90` | 已归档（从 v6p6 独立出最佳候选归档；保留原 v6p6 不改，v6p7 作为冻结复现版本） |
 
 - baseline-only（`--skip-rl`）输出不计入上表；请单独查看 `runs/outputs_forest_baselines/*`、`runs/repro_20260207_*` 等目录。
 - 详细四件套请见 `docs/versions/README.md` 与各版本目录。

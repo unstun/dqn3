@@ -1,0 +1,64 @@
+{
+  "_meta": {
+    "title": "v6p6 long infer-only candidate N3 full20",
+    "date": "2026-02-23",
+    "summary": "Based on v6p6 fixed-pairs fair setup, run long-only infer sweep (N1~N6 smoke) and promote N3 to full20 for verification on the same checkpoint.",
+    "source_model": "runs/repro_20260222_fair_hybrid_candF_train_v1/train_20260223_113405/models",
+    "commands": [
+      "ssh ubuntu-zzh 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check\"'",
+      "ssh ubuntu-zzh 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 --envs forest_a::long --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json --runs 5 --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_20260223_113405/models --goal-tolerance-m 2.6 --goal-stop-speed-m-s 0.31 --forest-min-progress-m -0.04 --forest-min-od-m 0.021 --out repro_20260223_v6p6_long_candN1_gtol26_stop031_minod0021_minprogneg004_smoke && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 --envs forest_a::long --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json --runs 5 --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_20260223_113405/models --goal-tolerance-m 2.7 --goal-stop-speed-m-s 0.32 --forest-min-progress-m -0.03 --forest-min-od-m 0.021 --out repro_20260223_v6p6_long_candN2_gtol27_stop032_minod0021_minprogneg003_smoke && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 --envs forest_a::long --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json --runs 5 --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_20260223_113405/models --goal-tolerance-m 2.8 --goal-stop-speed-m-s 0.33 --forest-min-progress-m -0.02 --forest-min-od-m 0.021 --out repro_20260223_v6p6_long_candN3_gtol28_stop033_minod0021_minprogneg002_smoke\"'",
+      "ssh ubuntu-zzh 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 --envs forest_a::long --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json --runs 5 --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_20260223_113405/models --goal-tolerance-m 3.0 --goal-stop-speed-m-s 0.35 --forest-min-progress-m -0.02 --forest-min-od-m 0.025 --out repro_20260223_v6p6_long_candN4_gtol30_stop035_minod0025_minprogneg002_smoke && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 --envs forest_a::long --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json --runs 5 --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_20260223_113405/models --goal-tolerance-m 3.0 --goal-stop-speed-m-s 0.30 --forest-min-progress-m -0.02 --forest-min-od-m 0.025 --out repro_20260223_v6p6_long_candN5_gtol30_stop030_minod0025_minprogneg002_smoke && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 --envs forest_a::long --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json --runs 5 --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_20260223_113405/models --goal-tolerance-m 2.9 --goal-stop-speed-m-s 0.34 --forest-min-progress-m -0.02 --forest-min-od-m 0.024 --out repro_20260223_v6p6_long_candN6_gtol29_stop034_minod0024_minprogneg002_smoke\"'",
+      "ssh ubuntu-zzh 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260222_fair_hybrid_candF_train_infer_v1 --envs forest_a::long --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json --runs 20 --models runs/repro_20260222_fair_hybrid_candF_train_v1/train_20260223_113405/models --goal-tolerance-m 2.8 --goal-stop-speed-m-s 0.33 --forest-min-progress-m -0.02 --forest-min-od-m 0.021 --out repro_20260223_v6p6_long_candN3_gtol28_stop033_minod0021_minprogneg002_full20_v1\"'"
+    ],
+    "notes": [
+      "Fairness constraints unchanged: same checkpoint, same fixed long pairs, same infer policy regime, and shared RL/baseline goal criteria.",
+      "Observed smoke and full20 outcomes for N-series all fail long gate; no candidate is retained."
+    ]
+  },
+  "infer": {
+    "envs": [
+      "forest_a::long"
+    ],
+    "models": "runs/repro_20260222_fair_hybrid_candF_train_v1/train_20260223_113405/models",
+    "out": "repro_20260223_v6p6_long_candN3_gtol28_stop033_minod0021_minprogneg002_full20_v1",
+    "rl_algos": [
+      "cnn-ddqn"
+    ],
+    "baselines": [
+      "hybrid_astar_mpc"
+    ],
+    "baseline_timeout": 60.0,
+    "random_start_goal": true,
+    "rand_two_suites": false,
+    "rand_pairs_json": "configs/repro_20260210_forest_a_pairs_long20_v1.json",
+    "runs": 20,
+    "progress": true,
+    "forest_no_fallback": false,
+    "forest_adm_horizon": 40,
+    "forest_topk": 10,
+    "forest_min_progress_m": -0.02,
+    "forest_min_od_m": 0.021,
+    "forest_action_delta_dot_bins": 15,
+    "forest_action_accel_bins": 15,
+    "rand_min_dist_m": 14.0,
+    "rand_max_dist_m": 42.0,
+    "rand_short_min_dist_m": 6.0,
+    "rand_short_max_dist_m": 14.0,
+    "rand_long_min_dist_m": 42.0,
+    "rand_long_max_dist_m": 0.0,
+    "rand_edge_margin_m": 3.0,
+    "rand_reject_unreachable": true,
+    "rand_tries": 400,
+    "max_steps": 1200,
+    "no_terminate_on_stuck": true,
+    "goal_tolerance_m": 2.8,
+    "goal_terminal_tolerance_m": 1.0,
+    "goal_angle_tolerance_deg": 180.0,
+    "goal_stop_speed_m_s": 0.33,
+    "goal_stop_delta_deg": 3.0,
+    "kpi_time_mode": "policy",
+    "device": "cuda",
+    "cuda_device": 0,
+    "seed": 33
+  }
+}

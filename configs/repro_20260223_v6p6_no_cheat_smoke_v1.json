@@ -1,0 +1,95 @@
+{
+  "_meta": {
+    "title": "v6p6 non-cheating train+infer smoke v1",
+    "date": "2026-02-23",
+    "summary": "Run one smoke train+infer cycle under locked terminal criteria. RL and baseline use identical terminal checks; no candidate-only terminal-tolerance overrides.",
+    "commands": [
+      "ssh ubuntu-zt 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check\"'",
+      "ssh ubuntu-zt 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260223_v6p6_no_cheat_smoke_v1\"'",
+      "ssh ubuntu-zt 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260223_v6p6_no_cheat_smoke_v1 --models runs/repro_20260223_v6p6_no_cheat_smoke_train_v1/train_YYYYMMDD_HHMMSS/models --out repro_20260223_v6p6_no_cheat_smoke_short_eval_v1\"'"
+    ],
+    "notes": [
+      "Terminal criteria are locked and shared by RL and baseline: goal_tolerance_m=1.5, goal_terminal_tolerance_m=1.0, goal_stop_speed_m_s=0.25, goal_stop_delta_deg=3.0, goal_angle_tolerance_deg=180.0.",
+      "This is a smoke cycle (episodes=120, runs=5) for quick inspection before full20."
+    ]
+  },
+  "train": {
+    "envs": [
+      "forest_a"
+    ],
+    "out": "repro_20260223_v6p6_no_cheat_smoke_train_v1",
+    "rl_algos": [
+      "cnn-ddqn"
+    ],
+    "demo_mode": "dqfd",
+    "episodes": 120,
+    "max_steps": 1200,
+    "forest_random_start_goal": true,
+    "forest_curriculum": true,
+    "forest_train_two_suites": true,
+    "forest_train_short_prob": 0.35,
+    "forest_train_short_prob_ramp": 0.4,
+    "forest_train_short_min_dist_m": 6.0,
+    "forest_train_short_max_dist_m": 14.0,
+    "forest_train_long_min_dist_m": 14.0,
+    "forest_train_long_max_dist_m": 0.0,
+    "forest_no_fallback": true,
+    "forest_action_delta_dot_bins": 15,
+    "forest_action_accel_bins": 15,
+    "goal_tolerance_m": 1.5,
+    "goal_terminal_tolerance_m": 1.0,
+    "goal_angle_tolerance_deg": 180.0,
+    "goal_stop_speed_m_s": 0.25,
+    "goal_stop_delta_deg": 3.0,
+    "device": "cuda",
+    "cuda_device": 0,
+    "seed": 21,
+    "progress": true
+  },
+  "infer": {
+    "envs": [
+      "forest_a::short"
+    ],
+    "models": "repro_20260223_v6p6_no_cheat_smoke_train_v1",
+    "out": "repro_20260223_v6p6_no_cheat_smoke_short_eval_v1",
+    "rl_algos": [
+      "cnn-ddqn"
+    ],
+    "baselines": [
+      "hybrid_astar_mpc"
+    ],
+    "baseline_timeout": 60.0,
+    "random_start_goal": true,
+    "rand_two_suites": false,
+    "rand_pairs_json": "configs/repro_20260210_forest_a_pairs_short20_v1.json",
+    "runs": 5,
+    "progress": true,
+    "forest_no_fallback": false,
+    "forest_adm_horizon": 40,
+    "forest_topk": 10,
+    "forest_min_progress_m": -0.04,
+    "forest_min_od_m": 0.021,
+    "forest_action_delta_dot_bins": 15,
+    "forest_action_accel_bins": 15,
+    "rand_min_dist_m": 14.0,
+    "rand_max_dist_m": 42.0,
+    "rand_short_min_dist_m": 6.0,
+    "rand_short_max_dist_m": 14.0,
+    "rand_long_min_dist_m": 42.0,
+    "rand_long_max_dist_m": 0.0,
+    "rand_edge_margin_m": 3.0,
+    "rand_reject_unreachable": true,
+    "rand_tries": 400,
+    "max_steps": 1200,
+    "no_terminate_on_stuck": true,
+    "goal_tolerance_m": 1.5,
+    "goal_terminal_tolerance_m": 1.0,
+    "goal_angle_tolerance_deg": 180.0,
+    "goal_stop_speed_m_s": 0.25,
+    "goal_stop_delta_deg": 3.0,
+    "kpi_time_mode": "policy",
+    "device": "cuda",
+    "cuda_device": 0,
+    "seed": 33
+  }
+}

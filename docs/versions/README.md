@@ -1,6 +1,6 @@
-# 版本留档索引（v1 → v6p5）
+# 版本留档索引（v1 → v6p7）
 
-- 归档入口：仓库根目录 `README.md` 的“版本总索引（v1 → v6p5）”。
+- 归档入口：仓库根目录 `README.md` 的“版本总索引（v1 → v6p7）”。
 - 本文件保留为 `docs/versions/` 内部快速导航，与根 README 保持同一口径。
 - 历史目录 `v3p1`~`v3p11` 保留原始记录，未纳入本轮重编号。
 - `v4`~`v8p3` 已于 2026-02-09 清理（误混入本仓库版本链）。
@@ -11,7 +11,7 @@
 | `v2` | `v2` | `docs/versions/v2/` | `configs/repro_20260209_forest_a_cnn_ddqn_strict_no_fallback_v2_smoke.json` | `runs/repro_20260209_forest_a_cnn_ddqn_strict_no_fallback_v2_smoke/train_20260209_083246` | `0.0` / `0.0` | `1.0` / `1.0` | 未通过 |
 | `v3` | `v3` | `docs/versions/v3/` | `configs/repro_20260209_forest_a_cnn_ddqn_strict_no_fallback_v3_smoke.json` | `runs/repro_20260209_forest_a_cnn_ddqn_strict_no_fallback_v3_smoke_fast4pre_h20mp0_ms1200/20260209_123403` | `0.5` / `0.1` | `0.9` / `1.0` | 未通过 |
 
-## 增量版本（v3p1 → v6p5）
+## 增量版本（v3p1 → v6p7）
 
 | 版本 | 历史来源 | 目录 | 主 config | 关键 run | 最佳 SR（CNN short/long） | 基线 SR（Hybrid short/long） | 状态 |
 |---|---|---|---|---|---|---|---|
@@ -28,9 +28,11 @@
 | `v6p2p3` | `v6p2p3` | `docs/versions/v6p2p3/` | `configs/v6p2p3.json` | `runs/v6p2p3/train_20260219_142104/infer/20260219_145315` | `0.80` / `1.00` | `1.00` / `1.00` | 已运行（runs=5，待 full20） |
 | `v6p2p4` | `v6p2p4` | `docs/versions/v6p2p4/` | `configs/v6p2p4.json` | `runs/v6p2p4/train_20260219_153029/infer/20260219_161252` | `0.80` / `1.00` | `1.00` / `1.00` | 已运行（runs=5，含 DDPG/SAC 对比，待 full20） |
 | `v6p2p5` | `v6p2p5` | `docs/versions/v6p2p5/` | `configs/v6p2p5.json` | `runs/v6p2p5_quickcheck/20260219_025226` | `1.00` / `N/A` | `1.00` / `N/A` | 已完成代码隔离（含 quickcheck，待 smoke/full） |
-| `v6p3` | `v6p3` | `docs/versions/v6p3/` | `configs/v6p3.json` | `runs/repro_20260221_goal_terminal_tolerance_module_v1/20260221_183720` | `1.00` / `1.00` | `1.00` / `1.00` | 已运行（迭代至 iter45；short/long 门槛未过，待继续） |
+| `v6p3` | `v6p3` | `docs/versions/v6p3/` | `configs/v6p3.json` | `runs/repro_20260223_v6p2p1_minprogneg002_gtol25_stop025_minod0025_h60_long_full20_withbase/20260223_095900` | `1.00` / `1.00` | `1.00` / `1.00` | 已运行（迭代至 iter48；short/long 门槛未过，待继续） |
 | `v6p4` | `v6p4` | `docs/versions/v6p4/` | `configs/v6p4.json` | `N/A` | `N/A` / `N/A` | `N/A` / `N/A` | 已完成配置升级（待 smoke/full） |
 | `v6p5` | `v6p5` | `docs/versions/v6p5/` | `configs/v6p5.json` | `N/A` | `N/A` / `N/A` | `N/A` / `N/A` | 已完成局部高分辨率观测 + CNN BatchNorm 改造与 self-check（待 smoke/full） |
+| `v6p6` | `v6p6` | `docs/versions/v6p6/` | `configs/repro_20260222_fair_hybrid_candF_train_infer_v1.json` | `runs/repro_20260223_v6p6_orig_lenpush13_h60_topk10_mpneg007_od00205_long_full20_v1/20260223_195815` | `1.00` / `0.95` | `0.95` / `0.90` | 已归档（2026-02-23 新增 lenpush13-od00205：short/long full20 同时满足严格三指标门槛；short `ΔSR=+0.00, ΔLen=-0.6968, ΔCurv=-0.017457`，long `ΔSR=+0.00, ΔLen=-0.2087, ΔCurv=-0.000431`） |
+| `v6p7` | `v6p7` | `docs/versions/v6p7/` | `configs/repro_20260224_v6p7_lenpush13_h60_topk10_mpneg007_od00205_v1.json` | `runs/repro_20260223_v6p6_orig_lenpush13_h60_topk10_mpneg007_od00205_long_full20_v1/20260223_195815` | `0.95` / `0.90` | `0.95` / `0.90` | 已归档（从 v6p6 独立出最佳候选归档；保留原 v6p6 不改，v6p7 作为冻结复现版本） |
 
 ## baseline-only 排除口径
 - 上表“关键 run”仅统计 RL 运行（`skip_rl=false`）。

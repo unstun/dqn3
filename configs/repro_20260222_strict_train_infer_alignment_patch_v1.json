@@ -1,0 +1,29 @@
+{
+  "_meta": {
+    "title": "strict train/infer alignment patch v1",
+    "date": "2026-02-22",
+    "summary": "Align strict-no-fallback training with strict inference by removing strict-mode action masking in behavior policy and TD target next-action mask.",
+    "code_changes": [
+      "forest_vehicle_dqn/cli/train.py: strict mode no longer uses act_masked(...) during training episodes",
+      "forest_vehicle_dqn/cli/train.py: strict mode now stores full_action_mask for next_action_mask in replay"
+    ],
+    "commands": [
+      "ssh ubuntu-zzh 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --self-check && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --self-check\"'",
+      "ssh ubuntu-zzh 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python train.py --profile repro_20260221_hardcore_cnn_pddqn_smoke_v6p3_munchausen_v1 --forest-no-fallback --forest-min-progress-m -0.02 --out hardcore_smoke_v6p3_pddqn_munchausen_strict_align_v1\"'",
+      "ssh ubuntu-zzh 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --envs forest_a::short --models runs/hardcore_smoke_v6p3_pddqn_munchausen_strict_align_v1/train_YYYYMMDD_HHMMSS/models --rl-algos cnn-pddqn --baselines hybrid_astar_mpc --random-start-goal --rand-pairs-json configs/repro_20260210_forest_a_pairs_short20_v1.json --runs 20 --forest-no-fallback --goal-tolerance-m 1.0 --goal-terminal-tolerance-m 1.0 --out repro_20260222_strict_align_short_pairs20\"'",
+      "ssh ubuntu-zzh 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --envs forest_a::long --models runs/hardcore_smoke_v6p3_pddqn_munchausen_strict_align_v1/train_YYYYMMDD_HHMMSS/models --rl-algos cnn-pddqn --baselines hybrid_astar_mpc --random-start-goal --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json --runs 20 --forest-no-fallback --goal-tolerance-m 1.0 --goal-terminal-tolerance-m 1.0 --out repro_20260222_strict_align_long_pairs20\"'"
+    ],
+    "key_hyperparams": {
+      "strict_no_fallback": true,
+      "forest_min_progress_m": -0.02,
+      "goal_tolerance_m": 1.0,
+      "goal_terminal_tolerance_m": 1.0,
+      "runs": 20
+    },
+    "fair_eval_notes": [
+      "Inference remains strict-argmax (no fallback/replacement/override).",
+      "Use fixed pair files for short/long to avoid random-pair drift.",
+      "Report success_rate and avg_path_length against Hybrid A*-MPC under identical pairs."
+    ]
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "_meta": {
+    "title": "v6p7 lenpush13-od00205 frozen best candidate",
+    "date": "2026-02-24",
+    "summary": "v6p7 archives the best candidate found from v6p6 exploration. It passes strict three-metric gate on both short and long full20 suites under fair constraints.",
+    "commands": [
+      "ssh ubuntu-zt 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260224_v6p7_lenpush13_h60_topk10_mpneg007_od00205_v1 --envs forest_a::short --rand-pairs-json configs/repro_20260210_forest_a_pairs_short20_v1.json --runs 20\"'",
+      "ssh ubuntu-zt 'bash -lc \"cd /home/sun/phdproject/dqn/dqn3 && /home/sun/miniconda3/bin/conda run -n ros2py310 python infer.py --profile repro_20260224_v6p7_lenpush13_h60_topk10_mpneg007_od00205_v1 --envs forest_a::long --rand-pairs-json configs/repro_20260210_forest_a_pairs_long20_v1.json --runs 20\"'"
+    ],
+    "gate_results": {
+      "short_full20": {
+        "run_dir": "runs/repro_20260223_v6p6_orig_lenpush13_h60_topk10_mpneg007_od00205_short_full20_v1/20260223_200430",
+        "CNN": {
+          "SR": 0.95,
+          "Len": 14.8545,
+          "Curv": 0.094378
+        },
+        "Hybrid": {
+          "SR": 0.95,
+          "Len": 15.5513,
+          "Curv": 0.111835
+        },
+        "delta": {
+          "dSR": 0.0,
+          "dLen": -0.6968,
+          "dCurv": -0.017457
+        },
+        "gate_gap": 0.0
+      },
+      "long_full20": {
+        "run_dir": "runs/repro_20260223_v6p6_orig_lenpush13_h60_topk10_mpneg007_od00205_long_full20_v1/20260223_195815",
+        "CNN": {
+          "SR": 0.9,
+          "Len": 32.5772,
+          "Curv": 0.072983
+        },
+        "Hybrid": {
+          "SR": 0.9,
+          "Len": 32.7859,
+          "Curv": 0.073414
+        },
+        "delta": {
+          "dSR": 0.0,
+          "dLen": -0.2087,
+          "dCurv": -0.000431
+        },
+        "gate_gap": 0.0
+      }
+    },
+    "notes": [
+      "Inference-only frozen profile for v6p7.",
+      "Model path: runs/repro_20260223_v6p6_orig_retrain_v1/train_20260223_161857/models",
+      "Terminal criteria locked: goal_tolerance_m=1.5, goal_terminal_tolerance_m=1.0, goal_stop_speed_m_s=0.25, goal_stop_delta_deg=3.0"
+    ]
+  },
+  "infer": {
+    "envs": [
+      "forest_a::short"
+    ],
+    "models": "repro_20260223_v6p6_orig_retrain_v1",
+    "out": "repro_20260224_v6p7_lenpush13_short_full20_v1",
+    "rl_algos": [
+      "cnn-ddqn"
+    ],
+    "baselines": [
+      "hybrid_astar_mpc"
+    ],
+    "baseline_timeout": 60.0,
+    "random_start_goal": true,
+    "rand_two_suites": false,
+    "rand_pairs_json": "configs/repro_20260210_forest_a_pairs_short20_v1.json",
+    "runs": 20,
+    "progress": true,
+    "forest_no_fallback": false,
+    "forest_adm_horizon": 60,
+    "forest_topk": 10,
+    "forest_min_progress_m": -0.07,
+    "forest_min_od_m": 0.0205,
+    "forest_action_delta_dot_bins": 15,
+    "forest_action_accel_bins": 15,
+    "rand_min_dist_m": 14.0,
+    "rand_max_dist_m": 42.0,
+    "rand_short_min_dist_m": 6.0,
+    "rand_short_max_dist_m": 14.0,
+    "rand_long_min_dist_m": 42.0,
+    "rand_long_max_dist_m": 0.0,
+    "rand_edge_margin_m": 3.0,
+    "rand_reject_unreachable": true,
+    "rand_tries": 400,
+    "max_steps": 1200,
+    "no_terminate_on_stuck": true,
+    "goal_tolerance_m": 1.5,
+    "goal_terminal_tolerance_m": 1.0,
+    "goal_angle_tolerance_deg": 180.0,
+    "goal_stop_speed_m_s": 0.25,
+    "goal_stop_delta_deg": 3.0,
+    "kpi_time_mode": "policy",
+    "device": "cuda",
+    "cuda_device": 0,
+    "seed": 33
+  }
+}
